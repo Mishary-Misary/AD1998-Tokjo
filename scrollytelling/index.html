@@ -2,46 +2,60 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>2017.12.17 東京事変｜災害拡散記録（モックアップ）</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>東京事変 災害拡散の記録（2017–2043）</title>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="map" aria-label="関東地方の事象分布図"></div>
+  <div id="progress" aria-hidden="true"><i></i></div>
 
   <aside id="hud">
-    <div class="hud-row"><span>表示域</span><strong id="hud-area">—</strong></div>
-    <div class="hud-row"><span>日時</span><strong id="hud-time">—</strong></div>
-    <div class="hud-row"><span>観測網</span><strong id="hud-status">—</strong></div>
-    <div class="hud-row hud-count"><span>崩壊事象<br>（模式・累計）</span><strong id="hud-count">0</strong></div>
-    <div class="hud-row"><span>直近の頻度</span><strong id="hud-rate">—</strong></div>
-    <ul class="legend">
-      <li><i class="k-key"></i>資料などの地点</li>
-      <li><i class="k-severe"></i>激甚な崩壊</li>
-      <li><i class="k-minor"></i>小規模な崩壊</li>
-      <li><i class="k-oneoff"></i>関東外の主な単発災害</li>
-      <li id="legend-anomaly" hidden><i class="k-anomaly"></i>軽微な時空間異常（2015）</li>
-      <li><i class="k-rubble"></i>瓦礫の山</li>
-      <li id="legend-rim" hidden><i class="k-rim"></i>関東を囲む街</li>
-      <li><i class="k-melt"></i>融解域</li>
-      <li><i class="k-node"></i>結界・要石</li>
-      <li><i class="k-pref"></i>都県界</li>
-      <li><i class="k-jr"></i>JR線</li>
-      <li><i class="k-rail"></i>私鉄・地下鉄</li>
-      <li><i class="k-highway"></i>高速道路</li>
-      <li><i class="k-road"></i>国道</li>
-    </ul>
-    <ul class="legend zone-legend" id="zone-legend" hidden>
-      <li><i class="k-circle"></i>トーキョー・サークル</li>
-      <li><i class="k-autonomy"></i>特別自治区域・災下東京</li>
-      <li><i class="k-outer"></i>余災域の外周</li>
-    </ul>
-    <ul class="legend" id="site-legend" hidden>
-      <li><i class="k-corp"></i>企業都市（候補）</li>
-      <li><i class="k-auto"></i>自治特区（候補）</li>
-      <li><i class="k-slum"></i>スラム群</li>
-    </ul>
+    <div class="hud-head">
+      <div class="hud-clock">
+        <span class="hud-part" id="hud-part"></span>
+        <strong id="hud-time">—</strong>
+        <span id="hud-area" hidden></span>
+      </div>
+      <div class="hud-count">
+        <strong id="hud-count">0</strong>
+        <span>件<small>崩壊事象（累計・模式）</small></span>
+      </div>
+    </div>
+    <div class="hud-meta">
+      <span>直近 <b id="hud-rate">—</b></span>
+      <span>観測網 <b id="hud-status">—</b></span>
+    </div>
+    <details id="legend-box">
+      <summary>凡例</summary>
+      <ul class="legend">
+        <li><i class="k-key"></i>主な地点</li>
+        <li><i class="k-severe"></i>激甚な崩壊</li>
+        <li><i class="k-minor"></i>小規模な崩壊</li>
+        <li><i class="k-oneoff"></i>関東外の主な単発災害</li>
+        <li id="legend-anomaly" hidden><i class="k-anomaly"></i>軽微な時空間異常（2015）</li>
+        <li><i class="k-rubble"></i>瓦礫の山</li>
+        <li id="legend-rim" hidden><i class="k-rim"></i>関東を囲む街</li>
+        <li><i class="k-melt"></i>融解域</li>
+        <li><i class="k-node"></i>結界・要石</li>
+        <li><i class="k-pref"></i>都県界</li>
+        <li><i class="k-jr"></i>JR線</li>
+        <li><i class="k-rail"></i>私鉄・地下鉄</li>
+        <li><i class="k-highway"></i>高速道路</li>
+        <li><i class="k-road"></i>国道</li>
+      </ul>
+      <ul class="legend zone-legend" id="zone-legend" hidden>
+        <li><i class="k-circle"></i>トーキョー・サークル</li>
+        <li><i class="k-autonomy"></i>特別自治区域・災下東京</li>
+        <li><i class="k-outer"></i>余災域の外周</li>
+      </ul>
+      <ul class="legend" id="site-legend" hidden>
+        <li><i class="k-corp"></i>企業都市（候補）</li>
+        <li><i class="k-auto"></i>自治特区（候補）</li>
+        <li><i class="k-slum"></i>スラム群</li>
+      </ul>
+    </details>
   </aside>
 
   <nav id="dots" aria-label="章の移動"></nav>

@@ -19,36 +19,61 @@
     return `12/${pad(date.getUTCDate())}(${weekday}) ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
   };
 
-  const basisChip = (key) => {
-    const source = STORY.sources[key];
-    return source.url
-      ? `<a href="${source.url}" target="_blank" rel="noopener" title="${source.title}">${source.label}</a>`
-      : `<span class="${key}">${source.label}</span>`;
+  // 出典は図の直下の注記として、1行にまとめる
+  const basisNote = (keys) => {
+    const refs = keys.map((key) => {
+      const source = STORY.sources[key];
+      return source.url
+        ? `<a href="${source.url}" target="_blank" rel="noopener" title="${source.title}">${source.label}</a>`
+        : source.label;
+    });
+    return `<p class="note">根拠：${refs.join("・")}${keys.includes("draft") ? "（仮案を含む）" : ""}</p>`;
   };
 
   const sections = steps.map((step) => {
     const section = document.createElement("section");
-    section.className = "step";
-    section.innerHTML = `
+    section.className = "step" + (step.hero ? " hero-step" : "");
+    section.innerHTML = step.hero ? `
+      <div class="hero">
+        <p class="eyebrow">SCP「1998年」カノン　二次創作</p>
+        <h1>${step.title}</h1>
+        <p class="sub">${step.sub}</p>
+        <p class="lead">${step.body}</p>
+        <p class="meta">時刻・件数・地名の多くは作者の仮案。事象の数は模式値です。</p>
+        <p class="hint">${step.hint}</p>
+      </div>` : `
       <article class="card">
-        <div class="time">${step.label || formatTime(step.time)}</div>
+        <p class="kicker"><span class="part">${step.part || ""}</span><span class="time">${step.label || formatTime(step.time)}</span></p>
         <h2>${step.title}</h2>
         ${step.headline ? `<blockquote class="headline">${step.headline}</blockquote>` : ""}
-        <p>${step.body}</p>
-        <div class="basis">${step.basis.map(basisChip).join("")}</div>
-        ${step.hint ? `<p class="hint">${step.hint}</p>` : ""}
+        <p class="body">${step.body}</p>
+        ${basisNote(step.basis)}
       </article>`;
     $("story").appendChild(section);
     return section;
   });
 
   $("credits").innerHTML = `
-    <strong>原作・出典</strong><br>
-    ${Object.values(STORY.sources).filter((s) => s.url)
-      .map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.title}</a>（${s.author}）`).join("<br>")}
-    <br>海岸線：地球地図日本（国土地理院）、起伏：NOAA ETOPO1
-    <br>本ページは上記を基にした二次創作で、
-    <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.ja" target="_blank" rel="noopener">CC BY-SA 3.0</a> の下で公開します。`;
+    <div class="credits-inner">
+      <h3>この作品について</h3>
+      <ul>
+        <li>SCP財団Wiki 日本語版の「1998年」カノンに基づく二次創作で、すべてフィクションです。</li>
+        <li>時刻、件数、地名、拠点の位置の多くは作者の仮案です。崩壊事象の数は見せ方のための模式値で、設定上の実数ではありません。</li>
+        <li>圏央道と余災域の外周は手入力の概略線です。地図は現在のもので、作中世界のインフラとは異なります。</li>
+      </ul>
+      <h3>原作・出典</h3>
+      <ul>
+        ${Object.values(STORY.sources).filter((s) => s.url)
+          .map((s) => `<li><a href="${s.url}" target="_blank" rel="noopener">${s.title}</a>（${s.author}）</li>`).join("")}
+      </ul>
+      <h3>地図・地形データ</h3>
+      <ul>
+        <li>背景地図：国土地理院最適化ベクトルタイル（試験公開）を加工して作成</li>
+        <li>海岸線：地球地図日本（国土地理院）、起伏：NOAA ETOPO1</li>
+      </ul>
+      <p class="small" style="margin-top:24px">本ページは上記を基にした二次創作で、
+        <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.ja" target="_blank" rel="noopener">CC BY-SA 3.0</a> の下で公開します。</p>
+    </div>`;
 
   const navButtons = sections.map((section, i) => {
     const button = document.createElement("button");
@@ -141,13 +166,18 @@
   // ---------- カメラ ----------
   // 章ごとの範囲を、現在の画面サイズに合わせた中心とズームに変換する
   let cameras = [];
+  const phone = window.matchMedia("(max-width: 760px)");
   function computeCameras() {
-    const cardSpace = document.querySelector(".card").getBoundingClientRect().right + 40;
-    const padding = { top: 60, bottom: 60, left: cardSpace, right: 260 };
-    cameras = steps.map(({ bounds: [w, s, e, n] }) => {
+    const container = map.getContainer();
+    cameras = steps.map(({ bounds: [w, s, e, n] }, i) => {
+      // 本文の置かれていない側に地図を収める。PCは右側、スマホは上側
+      const block = sections[i].firstElementChild;
+      const padding = phone.matches
+        ? { top: 92, bottom: Math.min(block.offsetHeight + 36, container.clientHeight * 0.62), left: 14, right: 14 }
+        : { top: 60, bottom: 60, left: block.offsetLeft + block.offsetWidth + 40, right: 280 };
       const camera = map.cameraForBounds([[w, s], [e, n]], { padding });
       const center = maplibregl.MercatorCoordinate.fromLngLat(camera.center);
-      return { x: center.x, y: center.y, width: map.getContainer().clientWidth / (512 * 2 ** camera.zoom) };
+      return { x: center.x, y: center.y, width: container.clientWidth / (512 * 2 ** camera.zoom) };
     });
   }
 
@@ -268,6 +298,7 @@
     activeStep = index;
     $("hud-area").textContent = step.area;
     $("hud-status").textContent = step.status;
+    $("hud-part").textContent = step.part || "";
     $("zone-legend").hidden = step.zones !== "full";
     $("site-legend").hidden = !step.sites;
     $("legend-rim").hidden = !(step.rim || (step.sites && step.sites.includes("rim")));
@@ -305,6 +336,7 @@
     const t = progress - i;
     const time = steps[i].time + (steps[i + 1].time - steps[i].time) * t;
     updateEvents(time, progress);
+    $("progress").firstElementChild.style.transform = `scaleX(${progress / (steps.length - 1)})`;
 
     const step = Math.round(progress);
     if (step !== activeStep) setStep(step);
@@ -465,6 +497,7 @@
       computeCameras();
       dirty = true;
     };
+    $("legend-box").open = !phone.matches;
     window.addEventListener("resize", relayout);
     relayout();
     current = scrollProgress();

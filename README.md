@@ -18,7 +18,7 @@ SCP二次創作「1998年」カノンの「東京事変」（2017年12月17日�
 python -m http.server 8000
 ```
 
-http://localhost:8000/scrollytelling/ を開く。URL の末尾に `?debug` を付けると、進行度・ズーム・中心座標が表示される。動作が重い場合は `?density=0.3` のように指定すると事象の数を減らせる。
+http://localhost:8000/scrollytelling/ を開く。PCとスマホの両方に対応（幅760px以下で、本文を画面下に置き、地図を上側に寄せる）。URL の末尾に `?debug` を付けると、進行度・ズーム・中心座標が表示される。動作が重い場合は `?density=0.3` のように指定すると事象の数を減らせる。
 
 ## ファイル
 
@@ -31,7 +31,7 @@ http://localhost:8000/scrollytelling/ を開く。URL の末尾に `?debug` を�
 | `scenario.md` | 災害過程の仮案と根拠、未決定の点 |
 | `scrollytelling/map-style.js` | 地図の配色と表示するレイヤ |
 | `scrollytelling/app.js` | スクロール、カメラ移動、事象の描画 |
-| `scrollytelling/style.css` | 画面の見た目（PCのフルスクリーン想定） |
+| `scrollytelling/style.css` | 画面の見た目。末尾の `@media` がスマホ用 |
 
 ## 注意
 
