@@ -66,7 +66,14 @@
     const random = mulberry32(20171217);
     const { toKm, toLngLat } = projection(model.center);
     const gauss = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
-    const weightAt = (east, north) => (cell(...toLngLat(east, north)) & 127) / 127;
+    // 関東から離れるほど地形の影響を弱め、平野の都市に点が集まりすぎないようにする
+    const weightAt = (east, north) => {
+      const value = cell(...toLngLat(east, north));
+      const weight = (value & 127) / 127;
+      if (!(value & 128)) return weight;
+      const far = Math.min(1, Math.max(0, (Math.hypot(east, north) - 90) / 80));
+      return weight + (0.55 - weight) * far;
+    };
 
     let values = new Float32Array(1 << 20);
     let length = 0;
@@ -133,19 +140,38 @@
       }
     });
 
-    // まとまった被害: 関東内の飛び地と、関東外の主な単発災害
-    const clusters = (list, kindOf) => list.forEach(([lng, lat, count, radius, time]) => {
+    // まとまった被害。いくつかの小さな塊と広い裾に分け、丸く固まらないようにする
+    const patch = (lng, lat, count, radius, time, kindOf) => {
       const [x, y] = toKm([lng, lat]);
+      const cores = Array.from({ length: 5 }, () => [x + gauss() * radius, y + gauss() * radius]);
       for (let n = 0; n < Math.round(count * density); n++) {
-        // 中心が濃く、裾が長くなるようにする
-        const spread = radius * (random() < 0.2 ? 3 : 1);
-        const east = x + gauss() * spread;
-        const north = y + gauss() * spread;
+        const wide = random() < 0.4;
+        const [cx, cy] = wide ? [x, y] : cores[Math.floor(random() * cores.length)];
+        const spread = wide ? radius * 2.6 : radius * 0.7;
+        const east = cx + gauss() * spread;
+        const north = cy + gauss() * spread;
         if (random() < weightAt(east, north)) add(east, north, time + (random() - 0.3) * 600, kindOf());
       }
-    });
-    clusters(model.outliers, () => (random() < 0.15 ? 2 : 1));
-    clusters(model.major.map(([, lng, lat, time]) => [lng, lat, 220, 4, time]), () => 4);
+    };
+    const mild = () => (random() < 0.15 ? 2 : 1);
+    model.outliers.forEach(([lng, lat, count, radius, time]) => patch(lng, lat, count, radius, time, mild));
+    model.rim.forEach(([, lng, lat, time]) => patch(lng, lat, model.rimCount, model.rimRadius, time, mild));
+    model.major.forEach(([, lng, lat, time]) => patch(lng, lat, model.majorCount, model.majorRadius, time, () => 4));
+
+    // 関東の外の小さな単発災害。街に限らず、山中や沿岸にも散らす
+    const { count, from, to, minKm, maxKm } = model.scattered;
+    for (let made = 0, tries = 0; made < count && tries < count * 40; tries++) {
+      const angle = random() * Math.PI * 2;
+      const radius = minKm + (maxKm - minKm) * random() ** 1.3;
+      const east = Math.cos(angle) * radius;
+      const north = Math.sin(angle) * radius;
+      if (random() > (cell(...toLngLat(east, north)) & 128 ? 1 : 0.12)) continue;
+      made++;
+      const size = Math.round((4 + 36 * random() ** 3) * density);
+      const spread = 1 + 6 * random();
+      const time = from + (to - from) * random() ** 2.5;
+      for (let n = 0; n < size; n++) add(east + gauss() * spread, north + gauss() * spread, time + random() * 600, 4);
+    }
 
     // 終息まで繰り返し起きる崩壊（点滅表示）
     for (let n = 0; n < 900; n++) {

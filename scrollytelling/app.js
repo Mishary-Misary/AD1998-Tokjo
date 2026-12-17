@@ -116,9 +116,11 @@
   };
   makeSites("capital", STORY.sites.capital.list);
   ["corp", "auto", "local"].forEach((type) => makeSites(type, STORY.sites[type]));
+  makeSites("rim", STORY.model.rim.map(([name, lng, lat]) => [name, lng, lat]));
   const majorMarkers = STORY.model.major.map(([name, lng, lat]) =>
     addMarker("major hidden", `単発災害｜${name}`, lng, lat));
-  const rubbleMarkers = STORY.rubble.list.map(([name, lng, lat]) => addMarker("rubble hidden left", name, lng, lat));
+  const rubbleMarkers = [...STORY.rubble.list, [STORY.rubble.bay.name, ...STORY.rubble.bay.center]]
+    .map(([name, lng, lat]) => addMarker("rubble hidden left", name, lng, lat));
   const labelZoomRange = { pref: [0, 10.3], city: [8.6, 12.6], local: [11, 24] };
 
   function updateLabels() {
@@ -236,7 +238,7 @@
     const rubble = time >= STORY.rubble.since;
     if (rubble !== rubbleShown) {
       rubbleShown = rubble;
-      ["rubble-fill", "rubble-line"].forEach((id) =>
+      ["rubble-fill", "rubble-line", "bay-fill", "bay-line"].forEach((id) =>
         map.setLayoutProperty(id, "visibility", rubble ? "visible" : "none"));
     }
 
@@ -268,6 +270,7 @@
     $("hud-status").textContent = step.status;
     $("zone-legend").hidden = step.zones !== "full";
     $("site-legend").hidden = !step.sites;
+    $("legend-rim").hidden = !(step.rim || (step.sites && step.sites.includes("rim")));
     sections.forEach((s, n) => s.classList.toggle("active", n === index));
     navButtons.forEach((b, n) => b.classList.toggle("active", n === index));
     eventMarkers.forEach((list, n) => list.forEach((e) => e.classList.toggle("hidden", n !== index)));
@@ -275,7 +278,7 @@
     Object.entries(siteMarkers).forEach(([type, list]) => {
       const show = type === "capital"
         ? step.time >= STORY.sites.capital.since
-        : Boolean(step.sites && step.sites.includes(type));
+        : Boolean((step.sites && step.sites.includes(type)) || (type === "rim" && step.rim));
       list.forEach((e) => e.classList.toggle("hidden", !show));
     });
 
@@ -367,6 +370,50 @@
         [lng, lat], (a) => radius * share * (1 + 0.12 * Math.sin(2 * a + n * 2)), 0.2, 72))));
   }
 
+  // 東京湾の構造体を真上から見た図。入れ子の四角形と骨組みで、超巨大建築のような山にする
+  function bayStructure() {
+    const { center, half, angle, satellites } = STORY.rubble.bay;
+    const { toKm, toLngLat } = window.MODEL.projection(center);
+    const fills = [];
+    const lines = [];
+    // 中心からの距離 size(km)、向き turn(度) の四角形の頂点
+    const square = (cx, cy, size, turn) => [0, 1, 2, 3].map((i) => {
+      const a = ((turn + 45 + i * 90) * Math.PI) / 180;
+      return [cx + Math.cos(a) * size * Math.SQRT2, cy + Math.sin(a) * size * Math.SQRT2];
+    });
+    const closed = (points) => [...points, points[0]].map(([x, y]) => toLngLat(x, y));
+    const pyramid = (cx, cy, size, levels) => {
+      const corners = [];
+      for (let level = 0; level < levels; level++) {
+        const points = square(cx, cy, size * (1 - level / levels), angle);
+        corners.push(points);
+        fills.push(polygonFeature(closed(points)));
+        lines.push(lineFeature(closed(points)));
+      }
+      // 稜線と、段ごとの筋交い
+      for (let i = 0; i < 4; i++) {
+        lines.push(lineFeature([corners[0][i], [cx, cy]].map(([x, y]) => toLngLat(x, y))));
+        for (let level = 0; level + 1 < levels; level++) {
+          lines.push(lineFeature([corners[level][i], corners[level + 1][(i + 1) % 4]].map(([x, y]) => toLngLat(x, y))));
+        }
+      }
+    };
+    pyramid(0, 0, half, 6);
+    let previous = [0, 0];
+    satellites.slice(0, 2).forEach(([lng, lat, size]) => {
+      const [x, y] = toKm([lng, lat]);
+      lines.push(lineFeature([previous, [x, y]].map((p) => toLngLat(...p))));
+      pyramid(x, y, size, 3);
+      previous = [x, y];
+    });
+    satellites.slice(2).forEach(([lng, lat, size]) => {
+      const [x, y] = toKm([lng, lat]);
+      lines.push(lineFeature([[0, 0], [x, y]].map((p) => toLngLat(...p))));
+      pyramid(x, y, size, 3);
+    });
+    return { fills, lines };
+  }
+
   function addLayers() {
     const { circle, outer } = STORY.zones;
     map.addSource("melt", { type: "geojson", data: collection([]) });
@@ -375,6 +422,9 @@
     map.addSource("zone-inner", { type: "geojson", data: polygonFeature(circle) });
     map.addSource("zone-circle", { type: "geojson", data: lineFeature(circle) });
     map.addSource("rubble", { type: "geojson", data: collection(rubbleFeatures()) });
+    const bay = bayStructure();
+    map.addSource("bay-fill", { type: "geojson", data: collection(bay.fills) });
+    map.addSource("bay-line", { type: "geojson", data: collection(bay.lines) });
     map.addSource("zone-outer", { type: "geojson", data: lineFeature(outer) });
 
     const hidden = { visibility: "none" };
@@ -393,6 +443,10 @@
       paint: { "fill-color": "#8d7b68", "fill-opacity": 0.42 } });
     map.addLayer({ id: "rubble-line", type: "line", source: "rubble", layout: hidden,
       paint: { "line-color": "#d8c7ac", "line-width": 1.2, "line-opacity": 0.9 } });
+    map.addLayer({ id: "bay-fill", type: "fill", source: "bay-fill", layout: hidden,
+      paint: { "fill-color": "#8d7b68", "fill-opacity": 0.3 } });
+    map.addLayer({ id: "bay-line", type: "line", source: "bay-line", layout: hidden,
+      paint: { "line-color": "#e3d3b8", "line-width": 1.2, "line-opacity": 0.85 } });
     map.addLayer({ id: "slums", type: "circle", source: "slums", layout: hidden,
       paint: { "circle-color": "#b9a98a", "circle-radius": 2.4, "circle-opacity": 0.85 } });
     map.addLayer({ id: "zone-circle-line", type: "line", source: "zone-circle", layout: hidden,

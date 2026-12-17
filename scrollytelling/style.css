@@ -253,3 +253,5 @@ body {
 }
 .wide .site.auto span, .wide .rubble span { display: none; }
 #hud .hud-row span { white-space: nowrap; }
+.site.rim::before { width: 8px; height: 8px; background: #fff; border-radius: 50%; }
+.legend .k-rim { height: 8px; width: 8px; margin: 0 4px; border-radius: 50%; background: #fff; }
