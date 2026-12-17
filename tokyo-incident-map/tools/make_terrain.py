@@ -1,10 +1,10 @@
-"""事象分布に使う陸・海・起伏のグリッドを作り、scrollytelling/data/terrain.js に書き出す。
+"""事象分布に使う陸・海・起伏のグリッドを作り、data/terrain.js に書き出す。
 
 入力:
   japan.geojson  https://github.com/dataofjapan/land （出典: 地球地図日本）
   etopo1.jpg     PyPI の basemap-data に含まれる NOAA ETOPO1 の陰影段彩図
 使い方:
-  python3 tools/make_terrain.py <japan.geojson> <etopo1.jpg>
+  python3 -I tools/make_terrain.py <japan.geojson> <etopo1.jpg>   （この作品のフォルダで実行）
 依存: numpy, Pillow
 """
 import base64
@@ -81,7 +81,7 @@ def main(geojson, etopo):
     packed = np.uint8(np.clip(weight * 127, 0, 127)) | (np.uint8(solid) << 7)
     data = base64.b64encode(packed[::-1].tobytes()).decode()  # 南の行から並べる
 
-    out = Path(__file__).resolve().parent.parent / "scrollytelling" / "data" / "terrain.js"
+    out = Path(__file__).resolve().parent.parent / "data" / "terrain.js"
     out.write_text(
         "/* tools/make_terrain.py で生成。出典: 地球地図日本（国土地理院）、NOAA ETOPO1 */\n"
         f'window.TERRAIN = {{ west: {WEST}, south: {SOUTH}, step: {STEP}, cols: {COLS}, rows: {ROWS}, data: "{data}" }};\n',
