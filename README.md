@@ -26,6 +26,7 @@ http://localhost:8000/scrollytelling/ を開く。URL の末尾に `?debug` を�
 | --- | --- |
 | `scrollytelling/data/story.js` | 章の本文と時刻、表示範囲、拡散モデルの数値、区域、地名。**内容の編集はここ** |
 | `scrollytelling/model.js` | 崩壊事象と融解域の生成 |
+| `scrollytelling/data/terrain.js` | 海岸線と起伏のグリッド（`tools/make_terrain.py` で生成） |
 | `scrollytelling/points-layer.js` | 数十万件の事象を描く WebGL レイヤ |
 | `scenario.md` | 災害過程の仮案と根拠、未決定の点 |
 | `scrollytelling/map-style.js` | 地図の配色と表示するレイヤ |
@@ -40,4 +41,4 @@ http://localhost:8000/scrollytelling/ を開く。URL の末尾に `?debug` を�
 
 ## ライセンス
 
-本リポジトリの内容は [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/deed.ja) とする。原作・出典は [scenario.md](scenario.md) とページ末尾を参照。地図タイルには国土地理院の利用規約が適用される。
+本リポジトリの内容は [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/deed.ja) とする。原作・出典は [scenario.md](scenario.md) とページ末尾を参照。地図タイルには国土地理院の利用規約が適用される。`data/terrain.js` の元データ（地球地図日本の海岸線、NOAA ETOPO1 の起伏）は各提供元の条件に従う（地球地図日本は非営利利用では出典明記）。

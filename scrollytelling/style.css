@@ -84,6 +84,10 @@ body {
 .legend .k-key, .legend .k-severe, .legend .k-minor, .legend .k-melt, .legend .k-node { height: 8px; width: 8px; margin: 0 4px; border-radius: 50%; }
 .legend .k-oneoff, .legend .k-corp, .legend .k-auto, .legend .k-slum { height: 8px; width: 8px; margin: 0 4px; border-radius: 50%; }
 .legend .k-oneoff { background: #ffd659; }
+.legend li[hidden] { display: none; }
+.legend .k-anomaly, .legend .k-rubble { height: 8px; width: 8px; margin: 0 4px; border-radius: 50%; }
+.legend .k-anomaly { background: #8fd6ff; }
+.legend .k-rubble { background: #8d7b68; border: 1px solid #d8c7ac; }
 .legend .k-corp { background: #e8c468; border-radius: 1px; }
 .legend .k-auto { background: #6fe0d0; }
 .legend .k-slum { background: #b9a98a; width: 5px; height: 5px; margin: 0 5.5px; }
@@ -218,3 +222,34 @@ body {
   padding: 8px;
   font-size: 11px;
 }
+
+/* ---- 関東外の単発災害・瓦礫の山・見出し ---- */
+.major, .rubble { pointer-events: none; }
+.major::before { content: ""; display: block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #ffd659; }
+.rubble::before { content: ""; display: block; width: 0; height: 0; border: 5px solid transparent; border-bottom: 9px solid #d8c7ac; }
+.major span, .rubble span {
+  position: absolute;
+  left: 18px;
+  top: -3px;
+  white-space: nowrap;
+  font-size: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 0 6px;
+}
+.major span { color: #ffd659; }
+.rubble span { color: #eaddc6; }
+.rubble.left span { left: auto; right: 16px; }
+.major.hidden, .rubble.hidden { display: none; }
+.headline {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-top: 3px double var(--muted);
+  border-bottom: 3px double var(--muted);
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-size: 17px;
+  font-weight: bold;
+  line-height: 1.6;
+}
+.wide .site.auto span, .wide .rubble span { display: none; }
+#hud .hud-row span { white-space: nowrap; }

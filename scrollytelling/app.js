@@ -33,6 +33,7 @@
       <article class="card">
         <div class="time">${step.label || formatTime(step.time)}</div>
         <h2>${step.title}</h2>
+        ${step.headline ? `<blockquote class="headline">${step.headline}</blockquote>` : ""}
         <p>${step.body}</p>
         <div class="basis">${step.basis.map(basisChip).join("")}</div>
         ${step.hint ? `<p class="hint">${step.hint}</p>` : ""}
@@ -45,6 +46,7 @@
     <strong>原作・出典</strong><br>
     ${Object.values(STORY.sources).filter((s) => s.url)
       .map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.title}</a>（${s.author}）`).join("<br>")}
+    <br>海岸線：地球地図日本（国土地理院）、起伏：NOAA ETOPO1
     <br>本ページは上記を基にした二次創作で、
     <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.ja" target="_blank" rel="noopener">CC BY-SA 3.0</a> の下で公開します。`;
 
@@ -58,9 +60,6 @@
   });
 
   const events = window.MODEL.buildEvents(STORY, density);
-  const timeList = [];
-  for (let i = 0; i < events.length; i += 4) if (events[i + 3] < 5) timeList.push(events[i + 2]);
-  const times = Float32Array.from(timeList).sort();
   const pointsLayer = window.PointsLayer.create(events, STORY.model.center, window.MODEL.projection(STORY.model.center));
 
   // ---------- 地図 ----------
@@ -117,10 +116,15 @@
   };
   makeSites("capital", STORY.sites.capital.list);
   ["corp", "auto", "local"].forEach((type) => makeSites(type, STORY.sites[type]));
+  const majorMarkers = STORY.model.major.map(([name, lng, lat]) =>
+    addMarker("major hidden", `単発災害｜${name}`, lng, lat));
+  const rubbleMarkers = STORY.rubble.list.map(([name, lng, lat]) => addMarker("rubble hidden left", name, lng, lat));
   const labelZoomRange = { pref: [0, 10.3], city: [8.6, 12.6], local: [11, 24] };
 
   function updateLabels() {
     const zoom = map.getZoom();
+    // 広域表示では、混み合う自治区と瓦礫の山の名前を隠す
+    map.getContainer().classList.toggle("wide", zoom < 9.3);
     labels.forEach(({ element, type }) => {
       const [min, max] = labelZoomRange[type];
       // 拠点を表示する章では、重なる市名を隠す
@@ -209,24 +213,38 @@
   const lineFeature = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
   const polygonFeature = (ring) => ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring] } });
 
-  function countUntil(time) {
-    let low = 0;
-    let high = times.length;
-    while (low < high) {
-      const mid = (low + high) >> 1;
-      if (times[mid] <= time) low = mid + 1;
-      else high = mid;
-    }
-    return low;
+  const HOURLY_UNTIL = 60 * 24 * 7; // 2017/12/24
+  const DAILY_UNTIL = STORY.model.thinAfter;
+  const rounded = (n) => {
+    if (n >= 10000) return `${(n / 10000).toFixed(1)}万`;
+    const unit = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1);
+    return (Math.round(n / unit) * unit).toLocaleString("ja-JP");
+  };
+
+  // 直近の発生頻度。時期に応じて 1時間・1日・1か月あたりに切り替える
+  function rateText(time) {
+    const [span, unit] = time < HOURLY_UNTIL ? [60, "時"]
+      : time < DAILY_UNTIL ? [1440, "日"] : [43200, "月"];
+    const n = window.MODEL.countAt(STORY, time) - window.MODEL.countAt(STORY, time - span);
+    return n > 0 ? `約${rounded(n)}件/${unit}` : "—";
   }
 
   let meltKey = "";
+  let rubbleShown = false;
 
   function updateEvents(time, progress) {
-    const count = countUntil(time);
+    const rubble = time >= STORY.rubble.since;
+    if (rubble !== rubbleShown) {
+      rubbleShown = rubble;
+      ["rubble-fill", "rubble-line"].forEach((id) =>
+        map.setLayoutProperty(id, "visibility", rubble ? "visible" : "none"));
+    }
+
+    const count = window.MODEL.countAt(STORY, time);
     if (count !== shownCount) {
       shownCount = count;
       $("hud-count").textContent = count.toLocaleString("ja-JP");
+      $("hud-rate").textContent = rateText(time);
     }
 
     // 直近に起きた事象を明るくする幅。章の時間間隔に合わせる
@@ -235,7 +253,7 @@
     pointsLayer.state.window = clamp((steps[i + 1].time - steps[i].time) * 0.06, 3, 60 * 24 * 10);
 
     const shape = window.MODEL.meltShape(STORY, time);
-    const key = `${shape.radius.toFixed(1)}/${shape.weight.toFixed(2)}/${shape.scale.toFixed(2)}`;
+    const key = `${shape.radius.toFixed(1)}/${shape.weight.toFixed(2)}/${shape.scale.toFixed(2)}/${shape.bulge.toFixed(2)}`;
     if (key !== meltKey) {
       meltKey = key;
       map.getSource("melt").setData(collection(
@@ -269,7 +287,11 @@
 
     pointsLayer.state.old = step.quiet ? 0.1 : step.zones === "full" ? 0.18 : 1;
     pointsLayer.state.live = step.live ? 1 : 0;
+    pointsLayer.state.quiet = step.quiet ? 1 : 0;
     if (!step.wave) map.getSource("wave").setData(collection([]));
+    $("legend-anomaly").hidden = !step.anomaly;
+    majorMarkers.forEach((e) => e.classList.toggle("hidden", !step.major));
+    rubbleMarkers.forEach((e) => e.classList.toggle("hidden", !step.rubble));
     updateLabels();
   }
 
@@ -338,6 +360,13 @@
     return list;
   }
 
+  // 瓦礫の山は、入れ子の輪郭線で小さな山のように描く
+  function rubbleFeatures() {
+    return STORY.rubble.list.flatMap(([, lng, lat, radius], n) =>
+      [1, 0.68, 0.4, 0.17].map((share) => polygonFeature(window.MODEL.ring(
+        [lng, lat], (a) => radius * share * (1 + 0.12 * Math.sin(2 * a + n * 2)), 0.2, 72))));
+  }
+
   function addLayers() {
     const { circle, outer } = STORY.zones;
     map.addSource("melt", { type: "geojson", data: collection([]) });
@@ -345,6 +374,7 @@
     map.addSource("slums", { type: "geojson", data: collection(slumFeatures()) });
     map.addSource("zone-inner", { type: "geojson", data: polygonFeature(circle) });
     map.addSource("zone-circle", { type: "geojson", data: lineFeature(circle) });
+    map.addSource("rubble", { type: "geojson", data: collection(rubbleFeatures()) });
     map.addSource("zone-outer", { type: "geojson", data: lineFeature(outer) });
 
     const hidden = { visibility: "none" };
@@ -359,6 +389,10 @@
       paint: { "line-color": "#e8c468", "line-opacity": 0.25,
         "line-width": ["interpolate", ["exponential", 2], ["zoom"], 7, 9, 11, 90] } });
     map.addLayer(pointsLayer);
+    map.addLayer({ id: "rubble-fill", type: "fill", source: "rubble", layout: hidden,
+      paint: { "fill-color": "#8d7b68", "fill-opacity": 0.42 } });
+    map.addLayer({ id: "rubble-line", type: "line", source: "rubble", layout: hidden,
+      paint: { "line-color": "#d8c7ac", "line-width": 1.2, "line-opacity": 0.9 } });
     map.addLayer({ id: "slums", type: "circle", source: "slums", layout: hidden,
       paint: { "circle-color": "#b9a98a", "circle-radius": 2.4, "circle-opacity": 0.85 } });
     map.addLayer({ id: "zone-circle-line", type: "line", source: "zone-circle", layout: hidden,

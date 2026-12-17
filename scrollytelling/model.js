@@ -2,7 +2,8 @@
  * 崩壊事象と融解域の模式モデル。画面描画とは独立。
  *
  * 事象は1件につき4つの値（東距離km, 北距離km, 発生時刻, 種類）を並べた配列で返す。
- * 種類: 1=小規模 2=中規模 3=激甚 4=関東外の単発 5=終息まで繰り返し起きる点（点滅表示用）
+ * 種類: 1=小規模 2=中規模 3=激甚 4=関東外の主な単発 5=終息まで繰り返し起きる点（点滅表示） 6=2015年の軽微な異常
+ * 画面の累計件数は countAt() が設計値から返す。点の数は描画の負荷に合わせて間引く。
  */
 (function () {
   const KM_PER_DEG = 111.32;
@@ -28,18 +29,6 @@
     return table[table.length - 1][1];
   }
 
-  function inside(x, y, polygon) {
-    let result = false;
-    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-      const xi = polygon[i][0];
-      const yi = polygon[i][1];
-      const xj = polygon[j][0];
-      const yj = polygon[j][1];
-      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) result = !result;
-    }
-    return result;
-  }
-
   // 経緯度と、中心からの距離(km)を相互に変換する
   function projection([lng0, lat0]) {
     const kx = KM_PER_DEG * Math.cos((lat0 * Math.PI) / 180);
@@ -49,104 +38,122 @@
     };
   }
 
-  function buildEvents(story, density = 1) {
-    const { model, nodes, zones, chapters } = story;
-    const random = mulberry32(20171217);
-    const { toKm } = projection(model.center);
-    const land = story.land.map(toKm);
-    const wideLand = story.wideLand.map(toKm);
-    const circle = zones.circle.map(toKm);
-    const outer = zones.outer.concat(zones.outerSea).map(toKm);
-    const arrival = model.front.map(([t, r]) => [r, t]);
-    const gauss = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+  let grid = null;
+  // data/terrain.js の格子。下位7ビットが事象の起こりやすさ、最上位ビットが陸地と東京湾
+  function cell(lng, lat) {
+    const t = window.TERRAIN;
+    if (!grid) grid = Uint8Array.from(atob(t.data), (c) => c.charCodeAt(0));
+    const col = Math.floor((lng - t.west) / t.step);
+    const row = Math.floor((lat - t.south) / t.step);
+    return col >= 0 && col < t.cols && row >= 0 && row < t.rows ? grid[row * t.cols + col] : 0;
+  }
 
-    const values = [];
-    const add = (east, north, time, kind) => values.push(east, north, time, kind);
-
-    const sample = () => {
-      let u = random();
-      let sigma = model.mixture[0][1];
-      for (const [share, s] of model.mixture) {
-        if ((u -= share) <= 0) {
-          sigma = s;
-          break;
-        }
-      }
-      return [gauss() * sigma * 1.1, gauss() * sigma];
+  // 時刻 time までの累計件数（画面の数字）。phases の設計値から直接求める
+  function countAt(story, time) {
+    const { model } = story;
+    const share = (from, to, curve) => {
+      const s = Math.min(1, Math.max(0, (time - from) / (to - from)));
+      return curve === "rise" ? s * s : s;
     };
+    const [from, to, precursors] = model.precursor;
+    let total = precursors * share(from, to);
+    for (const [start, stop, count, curve] of model.phases) total += count * share(start, stop, curve);
+    return Math.round(total);
+  }
+
+  function buildEvents(story, density = 1) {
+    const { model, nodes } = story;
+    const random = mulberry32(20171217);
+    const { toKm, toLngLat } = projection(model.center);
+    const gauss = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+    const weightAt = (east, north) => (cell(...toLngLat(east, north)) & 127) / 127;
+
+    let values = new Float32Array(1 << 20);
+    let length = 0;
+    const add = (east, north, time, kind) => {
+      if (length + 4 > values.length) {
+        const bigger = new Float32Array(values.length * 2);
+        bigger.set(values);
+        values = bigger;
+      }
+      values[length++] = east;
+      values[length++] = north;
+      values[length++] = time;
+      values[length++] = kind;
+    };
+
     const severity = (east, north) => {
       const value = Math.exp(-Math.hypot(east, north) / 25) * 0.9 + random();
       return value > 1.55 ? 3 : value > 1.15 ? 2 : 1;
     };
-    // 条件を満たすまで引き直す
-    const draw = (accept) => {
-      for (let attempt = 0; attempt < 400; attempt++) {
-        const [east, north] = sample();
-        if (accept(east, north)) return [east, north];
+
+    // 混合ガウス分布から引き、地形と前線に応じた確率で採用する。境界で打ち切らない
+    const draw = (mixture, reach = Infinity) => {
+      for (let attempt = 0; attempt < 200; attempt++) {
+        let u = random();
+        let sigma = mixture[0][1];
+        for (const [share, s] of mixture) {
+          sigma = s;
+          if ((u -= share) <= 0) break;
+        }
+        const east = gauss() * sigma * 1.1;
+        const north = gauss() * sigma;
+        const over = Math.hypot(east, north) - reach;
+        const front = over > 0 ? Math.exp(-over / (0.25 * reach + 0.5)) + 0.01 : 1;
+        if (random() < weightAt(east, north) * front) return [east, north];
       }
       return null;
     };
 
-    model.phases.forEach(([from, to, count, area]) => {
-      const total = Math.round(count * density);
+    model.phases.forEach(([from, to, count, curve, mixture]) => {
+      // 長期の分は点を間引いて描く（画面の累計は間引かない）
+      const ratio = from >= model.thinAfter ? model.thinRatio : 1;
+      const total = Math.round(count * ratio * density);
       for (let n = 0; n < total; n++) {
-        // 時間とともに増えるように、期間の後ろほど密にする（長い終息期は逆に減らす）
-        const time = area === "zones" ? from + (to - from) * random() ** 1.8 : from + (to - from) * Math.sqrt(random());
-        let position;
-        if (area === "zones") {
-          const where = random();
-          if (where < 0.8) position = draw((e, v) => inside(e, v, circle) && inside(e, v, land));
-          else if (where < 0.98) position = draw((e, v) => !inside(e, v, circle) && inside(e, v, outer) && inside(e, v, land));
-          else position = draw((e, v) => inside(e, v, land));
-        } else {
-          const reach = random() < 0.04 ? Infinity : interpolate(model.front.map(([t, r]) => [t, r]), time);
-          position = draw((e, v) => Math.hypot(e, v) <= reach && inside(e, v, land));
-        }
+        const time = from + (to - from) * (curve === "rise" ? Math.sqrt(random()) : random());
+        const reach = mixture === "disaster" ? interpolate(model.front, time) : Infinity;
+        const position = draw(model.mixtures[mixture], reach);
         if (position) add(position[0], position[1], time, severity(position[0], position[1]));
       }
     });
 
-    // 予兆: 結界・要石の周辺
-    const precursor = chapters[1].time;
-    nodes.forEach(([, lng, lat]) => {
-      const [x, y] = toKm([lng, lat]);
-      for (let n = 0; n < 25; n++) add(x + gauss() * 2.5, y + gauss() * 2.5, precursor - 45 + random() * 44, 1);
-    });
-
-    // 飛び地
-    model.outliers.forEach(([lng, lat, count, radius, time]) => {
-      const [x, y] = toKm([lng, lat]);
-      const total = Math.round(count * density);
-      for (let n = 0; n < total; n++) {
-        const east = x + gauss() * radius;
-        const north = y + gauss() * radius;
-        if (inside(east, north, land)) add(east, north, time + (random() - 0.3) * 600, random() < 0.15 ? 2 : 1);
-      }
-    });
-
-    // 関東の外の単発災害
-    const { count, from, to, minKm, maxKm } = model.oneOff;
-    for (let made = 0; made < count; ) {
-      const angle = random() * Math.PI * 2;
-      const radius = minKm + (maxKm - minKm) * random() ** 1.5;
-      const east = Math.cos(angle) * radius;
-      const north = Math.sin(angle) * radius;
-      if (!inside(east, north, wideLand)) continue;
-      add(east, north, from + (to - from) * random() ** 3, 4);
-      made++;
+    // 2015年の軽微な時空間異常（累計には数えない）
+    const early = model.anomaly2015;
+    for (let n = 0; n < Math.round(early.count * density); n++) {
+      const position = draw(early.mixture);
+      if (position) add(position[0], position[1], early.from + (early.to - early.from) * random(), 6);
     }
 
-    // 環の内側でしばしば、外周の内側で時おり起きる崩壊（点滅表示）
-    const live = (total, accept) => {
-      for (let n = 0; n < total; n++) {
-        const position = draw(accept);
-        if (position) add(position[0], position[1], 0, 5);
+    // 予兆: 結界・要石の周辺
+    const [start, stop, precursors] = model.precursor;
+    nodes.forEach(([, lng, lat]) => {
+      const [x, y] = toKm([lng, lat]);
+      for (let n = 0; n < precursors / nodes.length; n++) {
+        add(x + gauss() * 2.5, y + gauss() * 2.5, start + random() * (stop - start), 1);
       }
-    };
-    live(700, (e, v) => inside(e, v, circle) && inside(e, v, land));
-    live(220, (e, v) => !inside(e, v, circle) && inside(e, v, outer) && inside(e, v, land));
+    });
 
-    return new Float32Array(values);
+    // まとまった被害: 関東内の飛び地と、関東外の主な単発災害
+    const clusters = (list, kindOf) => list.forEach(([lng, lat, count, radius, time]) => {
+      const [x, y] = toKm([lng, lat]);
+      for (let n = 0; n < Math.round(count * density); n++) {
+        // 中心が濃く、裾が長くなるようにする
+        const spread = radius * (random() < 0.2 ? 3 : 1);
+        const east = x + gauss() * spread;
+        const north = y + gauss() * spread;
+        if (random() < weightAt(east, north)) add(east, north, time + (random() - 0.3) * 600, kindOf());
+      }
+    });
+    clusters(model.outliers, () => (random() < 0.15 ? 2 : 1));
+    clusters(model.major.map(([, lng, lat, time]) => [lng, lat, 220, 4, time]), () => 4);
+
+    // 終息まで繰り返し起きる崩壊（点滅表示）
+    for (let n = 0; n < 900; n++) {
+      const position = draw(model.mixtures.after);
+      if (position) add(position[0], position[1], 0, 5);
+    }
+
+    return values.subarray(0, length);
   }
 
   // 中心から角度ごとに伸ばした線が、多角形の辺に当たるまでの距離
@@ -170,11 +177,11 @@
   const wobble = (a) => Math.sin(3 * a + 1.7) * 0.5 + Math.sin(7 * a + 0.4) * 0.3 + Math.sin(17 * a + 2.9) * 0.2;
 
   // 輪郭を揺らした閉曲線。radiusAt(角度) が半径(km)を返す
-  function ring(center, radiusAt, roughness) {
+  function ring(center, radiusAt, roughness, steps = 144) {
     const { toLngLat } = projection(center);
     const points = [];
-    for (let i = 0; i <= 144; i++) {
-      const a = ((i % 144) / 144) * Math.PI * 2;
+    for (let i = 0; i <= steps; i++) {
+      const a = ((i % steps) / steps) * Math.PI * 2;
       const r = radiusAt(a) * (1 + roughness * wobble(a));
       points.push(toLngLat(Math.cos(a) * r, Math.sin(a) * r));
     }
@@ -182,18 +189,41 @@
   }
 
   function meltShape(story, time) {
-    const { model, zones } = story;
+    const { model } = story;
     const column = (index) => interpolate(model.melt.map((row) => [row[0], row[index]]), time);
-    return { radius: column(1), weight: column(2), scale: column(3) };
+    return { radius: column(1), weight: column(2), scale: column(3), bulge: column(4) };
   }
 
-  function meltRing(story, { radius, weight, scale }) {
-    const { toKm } = projection(story.model.center);
+  // 中心から角度 a の方向に進み、最初に外海へ出るまでの距離(km)
+  const coastCache = new Map();
+  function coastDistance(center, a) {
+    if (!coastCache.has(a)) {
+      const { toLngLat } = projection(center);
+      let r = 0;
+      while (r < 150 && cell(...toLngLat(Math.cos(a) * (r + 0.5), Math.sin(a) * (r + 0.5))) & 128) r += 0.5;
+      coastCache.set(a, r);
+    }
+    return coastCache.get(a);
+  }
+
+  function meltRing(story, { radius, weight, scale, bulge }) {
+    const { center, bulgeProfile } = story.model;
+    const { toKm } = projection(center);
+    const { toLngLat } = projection(center);
     const circle = story.zones.circle.map(toKm);
-    return ring(story.model.center,
-      (a) => (1 - weight) * radius + weight * scale * rayDistance(a, circle),
-      0.16 - 0.08 * weight);
+    const roughness = 0.16 - 0.08 * weight;
+    const steps = 360;
+    const points = [];
+    for (let i = 0; i <= steps; i++) {
+      const a = ((i % steps) / steps) * Math.PI * 2;
+      const degrees = (a * 180) / Math.PI;
+      const base = radius + bulge * interpolate(bulgeProfile, degrees);
+      const r = ((1 - weight) * base + weight * scale * rayDistance(a, circle)) * (1 + roughness * wobble(a));
+      const limited = Math.min(r, coastDistance(center, a));
+      points.push(toLngLat(Math.cos(a) * limited, Math.sin(a) * limited));
+    }
+    return points;
   }
 
-  window.MODEL = { buildEvents, meltShape, meltRing, ring, interpolate, projection, mulberry32 };
+  window.MODEL = { buildEvents, countAt, meltShape, meltRing, ring, interpolate, projection, mulberry32 };
 })();

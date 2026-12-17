@@ -10,7 +10,7 @@
   in float a_time;
   in float a_kind;
   uniform mat4 u_matrix;
-  uniform float u_time, u_window, u_zoom, u_old, u_clock, u_live, u_ratio;
+  uniform float u_time, u_window, u_zoom, u_old, u_clock, u_live, u_ratio, u_quiet;
   out vec4 v_color;
 
   void main() {
@@ -21,7 +21,14 @@
     float alpha;
     vec3 color;
 
-    if (a_kind > 4.5) {
+    if (a_kind > 5.5) {
+      // 2015年の軽微な異常は、その年の間だけ表示する
+      float age = u_time - a_time;
+      if (age < 0.0 || age > 288000.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+      size = (1.8 + 1.4 * near) * (1.0 + 0.25 * sin(u_clock * 2.0 + seed * 6.2831));
+      alpha = 0.75 * (1.0 - smoothstep(100000.0, 288000.0, age));
+      color = vec3(0.56, 0.84, 1.0);
+    } else if (a_kind > 4.5) {
       float blink = pow(max(0.0, sin(u_clock * (0.7 + seed) + seed * 6.2831)), 24.0);
       size = (4.0 + 7.0 * near) * blink;
       alpha = blink * u_live;
@@ -30,8 +37,8 @@
       if (a_time > u_time) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
       float recent = u_window > 0.0 ? 1.0 - clamp((u_time - a_time) / u_window, 0.0, 1.0) : 0.0;
       if (a_kind > 3.5) {
-        size = 5.5 + 1.5 * near + 9.0 * recent;
-        alpha = mix(max(u_old, 0.3) * 0.75, 1.0, recent);
+        size = 2.6 + 1.5 * near + 5.0 * recent;
+        alpha = mix(max(u_old, 0.6), 1.0, recent);
         color = vec3(1.0, 0.84, 0.35);
       } else {
         float far = a_kind > 2.5 ? 2.2 : a_kind > 1.5 ? 1.7 : 1.2;
@@ -42,6 +49,11 @@
         alpha = mix(u_old * (a_kind > 2.5 ? 0.95 : a_kind > 1.5 ? 0.8 : 0.62), 1.0, recent);
         color = a_kind > 2.5 ? vec3(1.0, 0.23, 0.31) : a_kind > 1.5 ? vec3(1.0, 0.43, 0.32) : vec3(1.0, 0.64, 0.41);
         color = mix(color, vec3(1.0, 0.93, 0.82), recent * 0.35);
+        // 終息後は、過去の点を間引いて灰色の痕跡にする
+        if (u_quiet > 0.5) {
+          if (seed > 0.3) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+          color = vec3(0.52, 0.57, 0.64);
+        }
       }
     }
     gl_Position = u_matrix * vec4(a_position, 0.0, 1.0);
@@ -75,7 +87,7 @@
       data[i * 4 + 3] = events[i * 4 + 3];
     }
 
-    const state = { time: -1e9, window: 0, old: 1, live: 0 };
+    const state = { time: -1e9, window: 0, old: 1, live: 0, quiet: 0 };
     let map, program, buffer, vao, uniforms;
 
     return {
@@ -110,7 +122,7 @@
         gl.bindVertexArray(null);
 
         uniforms = {};
-        ["matrix", "time", "window", "zoom", "old", "clock", "live", "ratio"].forEach((name) => {
+        ["matrix", "time", "window", "zoom", "old", "clock", "live", "ratio", "quiet"].forEach((name) => {
           uniforms[name] = gl.getUniformLocation(program, `u_${name}`);
         });
       },
@@ -124,6 +136,7 @@
         gl.uniform1f(uniforms.window, state.window);
         gl.uniform1f(uniforms.old, state.old);
         gl.uniform1f(uniforms.live, state.live);
+        gl.uniform1f(uniforms.quiet, state.quiet);
         gl.uniform1f(uniforms.zoom, map.getZoom());
         gl.uniform1f(uniforms.clock, (performance.now() / 1000) % 1000);
         gl.uniform1f(uniforms.ratio, window.devicePixelRatio || 1);
