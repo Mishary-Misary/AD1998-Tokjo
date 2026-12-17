@@ -1,7 +1,8 @@
 (function () {
   "use strict";
 
-  const { steps, places } = window.STORY;
+  const STORY = window.STORY;
+  const steps = STORY.chapters;
   const $ = (id) => document.getElementById(id);
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const smooth = (t) => t * t * (3 - 2 * t);
@@ -9,8 +10,17 @@
 
   // ---------- 本文と章ナビ ----------
   const formatTime = (minutes) => {
-    const m = Math.round(minutes);
-    return `T+${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    const date = new Date(Date.UTC(2017, 11, 17) + Math.round(minutes) * 60000);
+    const pad = (n) => String(n).padStart(2, "0");
+    const weekday = "日月火水木金土"[date.getUTCDay()];
+    return `12/${pad(date.getUTCDate())}(${weekday}) ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+  };
+
+  const basisChip = (key) => {
+    const source = STORY.sources[key];
+    return source.url
+      ? `<a href="${source.url}" target="_blank" rel="noopener" title="${source.title}">${source.label}</a>`
+      : `<span class="${key}">${source.label}</span>`;
   };
 
   const sections = steps.map((step) => {
@@ -18,14 +28,22 @@
     section.className = "step";
     section.innerHTML = `
       <article class="card">
-        <div class="time">${formatTime(step.minutes)}（仮）</div>
+        <div class="time">${step.label || formatTime(step.time)}</div>
         <h2>${step.title}</h2>
         <p>${step.body}</p>
+        <div class="basis">${step.basis.map(basisChip).join("")}</div>
         ${step.hint ? `<p class="hint">${step.hint}</p>` : ""}
       </article>`;
     $("story").appendChild(section);
     return section;
   });
+
+  $("credits").innerHTML = `
+    <strong>原作・出典</strong><br>
+    ${Object.values(STORY.sources).filter((s) => s.url)
+      .map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.title}</a>（${s.author}）`).join("<br>")}
+    <br>本ページは上記を基にした二次創作で、
+    <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.ja" target="_blank" rel="noopener">CC BY-SA 3.0</a> の下で公開します。`;
 
   const navButtons = sections.map((section, i) => {
     const button = document.createElement("button");
@@ -36,43 +54,8 @@
     return button;
   });
 
-  // ---------- 事象データ ----------
-  // 再読込しても同じ配置になるよう、種を固定した乱数を使う
-  function mulberry32(seed) {
-    return function () {
-      let t = (seed += 0x6d2b79f5);
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-  const random = mulberry32(1998);
-
-  // at: その事象が現れる進行度。章 i の事象は、章 i に到着する直前から順に現れる
-  const feature = (lng, lat, at, kind, radiusKm, pulse) => {
-    const metersPerPixelZ0 = (40075016.7 * Math.cos((lat * Math.PI) / 180)) / 512;
-    return {
-      type: "Feature",
-      geometry: { type: "Point", coordinates: [lng, lat] },
-      properties: { at, kind, pulse, r0: radiusKm ? (radiusKm * 1000) / metersPerPixelZ0 : 0 },
-    };
-  };
-
-  const features = [];
-  steps.forEach((step, i) => {
-    (step.events || []).forEach(([lng, lat], n) => {
-      features.push(feature(lng, lat, i - 0.4 + (0.25 * n) / step.events.length, "key", 1.6, true));
-    });
-    (step.scatter || []).forEach(([lng, lat, count, radiusKm]) => {
-      for (let n = 0; n < count; n++) {
-        const r = radiusKm * Math.pow(random(), 0.75);
-        const angle = random() * Math.PI * 2;
-        const dLat = (r * Math.sin(angle)) / 111;
-        const dLng = (r * Math.cos(angle)) / (111 * Math.cos((lat * Math.PI) / 180));
-        features.push(feature(lng + dLng, lat + dLat, i - 0.35 + 0.34 * random(), "minor", 0, n % 6 === 0));
-      }
-    });
-  });
+  const features = window.MODEL.buildPoints(STORY);
+  const times = features.map((f) => f.properties.t).sort((a, b) => a - b);
 
   // ---------- 地図 ----------
   const protocol = new pmtiles.Protocol();
@@ -102,13 +85,24 @@
     $("notice").textContent = "地図タイルを読み込めませんでした。通信環境を確認して再読み込みしてください。";
   });
 
-  const labels = places.map(([name, lng, lat, type]) => {
+  function addMarker(className, name, lng, lat) {
     const element = document.createElement("div");
-    element.className = `place ${type} hidden`;
-    element.textContent = name;
+    element.className = className;
+    const label = document.createElement("span");
+    label.textContent = name;
+    element.appendChild(label);
     new maplibregl.Marker({ element }).setLngLat([lng, lat]).addTo(map);
-    return { element, type };
-  });
+    return element;
+  }
+
+  const labels = STORY.places.map(([name, lng, lat, type]) => ({
+    element: addMarker(`place ${type} hidden`, name, lng, lat), type,
+  }));
+  // 4番目の値に "left" を指定すると、ラベルを点の左側に出す
+  const nodeMarkers = STORY.nodes.map(([name, lng, lat, side = ""]) =>
+    addMarker(`node hidden ${side}`, name, lng, lat));
+  const eventMarkers = steps.map((step) =>
+    (step.events || []).map(([name, lng, lat, side = ""]) => addMarker(`event hidden ${side}`, name, lng, lat)));
   const labelZoomRange = { pref: [0, 10.3], city: [8.6, 12.6], local: [11, 24] };
 
   function updateLabels() {
@@ -193,35 +187,77 @@
   let activeStep = -1;
   let dirty = true;
 
-  function updateEvents(progress) {
-    const count = features.filter((f) => f.properties.at <= progress).length;
+  const collection = (list) => ({ type: "FeatureCollection", features: list });
+  const lineFeature = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
+  const polygonFeature = (ring) => ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [ring] } });
+
+  function countUntil(time) {
+    let low = 0;
+    let high = times.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (times[mid] <= time) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  }
+
+  let meltRadius = -1;
+
+  function updateEvents(time, progress) {
+    const count = countUntil(time);
     if (count !== shownCount) {
       shownCount = count;
-      const visible = ["<=", ["get", "at"], progress];
-      map.setFilter("event-halo", ["all", visible, ["==", ["get", "kind"], "key"]]);
-      map.setFilter("event-dot", visible);
-      $("hud-count").textContent = count;
+      const visible = ["<=", ["get", "t"], time];
+      map.setFilter("collapse-heat", visible);
+      map.setFilter("collapse-dot", visible);
+      $("hud-count").textContent = count.toLocaleString("ja-JP");
     }
-    map.setFilter("event-pulse",
-      ["all", ["get", "pulse"], ["<=", ["get", "at"], progress], [">", ["get", "at"], progress - 0.45]]);
+
+    const i = Math.max(0, Math.ceil(progress) - 1);
+    const span = Math.max(12, (steps[Math.min(i + 1, steps.length - 1)].time - steps[i].time) * 0.3);
+    map.setFilter("collapse-pulse",
+      ["all", ["get", "pulse"], ["<=", ["get", "t"], time], [">", ["get", "t"], time - span]]);
+
+    const radius = window.MODEL.interpolate(STORY.model.melt, time);
+    if (Math.abs(radius - meltRadius) > 0.05) {
+      meltRadius = radius;
+      map.getSource("melt").setData(collection(
+        radius > 0 ? [polygonFeature(window.MODEL.blob(STORY.model.center, radius))] : []));
+    }
+  }
+
+  function setStep(index) {
+    const step = steps[index];
+    activeStep = index;
+    $("hud-area").textContent = step.area;
+    $("hud-status").textContent = step.status;
+    $("zone-legend").hidden = !step.zones;
+    sections.forEach((s, n) => s.classList.toggle("active", n === index));
+    navButtons.forEach((b, n) => b.classList.toggle("active", n === index));
+    eventMarkers.forEach((list, n) => list.forEach((e) => e.classList.toggle("hidden", n !== index)));
+    nodeMarkers.forEach((e) => e.classList.toggle("hidden", !step.nodes));
+
+    const visibility = step.zones ? "visible" : "none";
+    ["zone-inner", "zone-circle", "zone-circle-line", "zone-outer"].forEach((id) =>
+      map.setLayoutProperty(id, "visibility", visibility));
+    map.setPaintProperty("collapse-heat", "heatmap-opacity", step.zones ? 0.25 : heatOpacity);
+    map.setPaintProperty("collapse-dot", "circle-opacity", step.zones ? 0.25 : 0.9);
+    if (!step.wave) map.getSource("wave").setData(collection([]));
   }
 
   function render(progress) {
     moveCamera(progress);
     updateLabels();
-    updateEvents(progress);
 
     const i = Math.min(Math.floor(progress), steps.length - 2);
     const t = progress - i;
-    $("hud-time").textContent = formatTime(steps[i].minutes + (steps[i + 1].minutes - steps[i].minutes) * t);
+    const time = steps[i].time + (steps[i + 1].time - steps[i].time) * t;
+    updateEvents(time, progress);
 
     const step = Math.round(progress);
-    if (step !== activeStep) {
-      activeStep = step;
-      $("hud-area").textContent = steps[step].area;
-      sections.forEach((s, n) => s.classList.toggle("active", n === step));
-      navButtons.forEach((b, n) => b.classList.toggle("active", n === step));
-    }
+    if (step !== activeStep) setStep(step);
+    $("hud-time").textContent = steps[step].label || formatTime(Math.min(time, STORY.model.end));
 
     if (debug) {
       const c = map.getCenter();
@@ -230,49 +266,86 @@
     }
   }
 
-  function frame(time) {
+  let previous = 0;
+
+  function frame(now) {
+    const elapsed = previous ? Math.min(now - previous, 250) : 16.7;
+    previous = now;
     const target = scrollProgress();
     if (dirty || Math.abs(target - current) > 0.0005) {
       // ホイールの段階的な入力をならす
-      current = Math.abs(target - current) < 0.002 ? target : current + (target - current) * 0.14;
+      current = Math.abs(target - current) < 0.002 ? target : current + (target - current) * (1 - Math.pow(0.86, elapsed / 16.7));
       render(current);
       dirty = false;
     }
-    const phase = (time % 1400) / 1400;
-    map.setPaintProperty("event-pulse", "circle-radius", 5 + 18 * phase);
-    map.setPaintProperty("event-pulse", "circle-stroke-opacity", 0.8 * (1 - phase));
+    const phase = (now % 1400) / 1400;
+    map.setPaintProperty("collapse-pulse", "circle-radius", 4 + 14 * phase);
+    map.setPaintProperty("collapse-pulse", "circle-stroke-opacity", 0.8 * (1 - phase));
+
+    // 区部から波状に広がるパルス
+    if (steps[activeStep] && steps[activeStep].wave) {
+      const waves = [0, 0.5].map((shift) => {
+        const p = (now / 3600 + shift) % 1;
+        return lineFeature(window.MODEL.blob(STORY.model.center, 2 + 120 * p, 0.04, 1));
+      });
+      map.getSource("wave").setData(collection(waves));
+    }
     requestAnimationFrame(frame);
   }
 
-  map.once("style.load", () => {
-    map.addSource("events", { type: "geojson", data: { type: "FeatureCollection", features } });
-    const isKey = ["==", ["get", "kind"], "key"];
+  const heatOpacity = ["interpolate", ["linear"], ["zoom"], 7, 0.85, 11, 0.6, 14, 0.25];
 
-    map.addLayer({
-      id: "event-halo", type: "circle", source: "events",
+  function addLayers() {
+    const { circle, outer } = STORY.zones;
+    map.addSource("collapse", { type: "geojson", data: collection(features) });
+    map.addSource("melt", { type: "geojson", data: collection([]) });
+    map.addSource("wave", { type: "geojson", data: collection([]) });
+    map.addSource("zone-inner", { type: "geojson", data: polygonFeature(circle) });
+    map.addSource("zone-circle", { type: "geojson", data: lineFeature(circle) });
+    map.addSource("zone-outer", { type: "geojson", data: lineFeature(outer) });
+
+    const hidden = { visibility: "none" };
+    map.addLayer({ id: "zone-inner", type: "fill", source: "zone-inner", layout: hidden,
+      paint: { "fill-color": "#965ac8", "fill-opacity": 0.22 } });
+    map.addLayer({ id: "melt-fill", type: "fill", source: "melt",
+      paint: { "fill-color": "#be286e", "fill-opacity": 0.28 } });
+    map.addLayer({ id: "melt-edge", type: "line", source: "melt",
+      paint: { "line-color": "#ff5aa0", "line-width": 6, "line-blur": 6, "line-opacity": 0.8 } });
+    map.addLayer({ id: "collapse-heat", type: "heatmap", source: "collapse",
       paint: {
-        "circle-radius": ["interpolate", ["exponential", 2], ["zoom"], 0, ["get", "r0"], 20, ["*", ["get", "r0"], 1048576]],
-        "circle-color": "#ff3b4e",
-        "circle-opacity": 0.22,
-        "circle-blur": 0.7,
-      },
-    });
-    map.addLayer({
-      id: "event-pulse", type: "circle", source: "events",
-      paint: { "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": "#ff3b4e", "circle-stroke-width": 1.2 },
-    });
-    map.addLayer({
-      id: "event-dot", type: "circle", source: "events",
+        "heatmap-weight": ["match", ["get", "m"], 3, 1, 2, 0.6, 0.35],
+        "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 7, 9, 10, 22, 13, 50],
+        "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 7, 0.12, 10, 0.3, 13, 0.7],
+        "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"],
+          0, "rgba(0,0,0,0)", 0.15, "rgba(90,30,120,0.45)", 0.45, "rgba(190,40,100,0.65)",
+          0.75, "rgba(235,55,70,0.75)", 1, "rgba(255,105,80,0.8)"],
+        "heatmap-opacity": heatOpacity,
+      } });
+    map.addLayer({ id: "zone-circle", type: "line", source: "zone-circle",
+      layout: { ...hidden, "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": "#e8c468", "line-opacity": 0.3,
+        "line-width": ["interpolate", ["exponential", 2], ["zoom"], 7, 9, 11, 90] } });
+    map.addLayer({ id: "zone-circle-line", type: "line", source: "zone-circle", layout: hidden,
+      paint: { "line-color": "#e8c468", "line-width": 2 } });
+    map.addLayer({ id: "zone-outer", type: "line", source: "zone-outer", layout: hidden,
+      paint: { "line-color": "#6fa8ff", "line-width": 2.5, "line-dasharray": [3, 2] } });
+    map.addLayer({ id: "wave", type: "line", source: "wave",
+      paint: { "line-color": "#d9b3ff", "line-width": 3, "line-blur": 2, "line-opacity": 0.7 } });
+    map.addLayer({ id: "collapse-pulse", type: "circle", source: "collapse",
+      paint: { "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": "#ff3b4e", "circle-stroke-width": 1.2 } });
+    map.addLayer({ id: "collapse-dot", type: "circle", source: "collapse",
       paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"],
-          8, ["case", isKey, 4, 2],
-          13, ["case", isKey, 8, 4]],
-        "circle-color": ["case", isKey, "#ff3b4e", "#ff9a62"],
-        "circle-stroke-color": "#0b0f14",
-        "circle-stroke-width": 1,
-      },
-    });
+          7, ["match", ["get", "m"], 3, 1.6, 2, 1.2, 0.8],
+          10, ["match", ["get", "m"], 3, 3, 2, 2.2, 1.6],
+          14, ["match", ["get", "m"], 3, 9, 2, 6, 4]],
+        "circle-color": ["match", ["get", "m"], 3, "#ff3b4e", 2, "#ff6d52", "#ffa468"],
+        "circle-opacity": 0.9,
+      } });
+  }
 
+  map.once("style.load", () => {
+    addLayers();
     const relayout = () => {
       map.resize();
       measure();
