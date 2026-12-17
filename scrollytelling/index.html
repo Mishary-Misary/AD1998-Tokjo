@@ -14,11 +14,12 @@
     <div class="hud-row"><span>表示域</span><strong id="hud-area">—</strong></div>
     <div class="hud-row"><span>日時</span><strong id="hud-time">—</strong></div>
     <div class="hud-row"><span>観測網</span><strong id="hud-status">—</strong></div>
-    <div class="hud-row hud-count"><span>崩壊点（模式）</span><strong id="hud-count">0</strong></div>
+    <div class="hud-row hud-count"><span>崩壊事象<br>（模式・累計）</span><strong id="hud-count">0</strong></div>
     <ul class="legend">
-      <li><i class="k-key"></i>資料に登場する地点</li>
+      <li><i class="k-key"></i>資料などの地点</li>
       <li><i class="k-severe"></i>激甚な崩壊</li>
       <li><i class="k-minor"></i>小規模な崩壊</li>
+      <li><i class="k-oneoff"></i>関東外の単発災害</li>
       <li><i class="k-melt"></i>融解域</li>
       <li><i class="k-node"></i>結界・要石</li>
       <li><i class="k-pref"></i>都県界</li>
@@ -31,6 +32,11 @@
       <li><i class="k-circle"></i>トーキョー・サークル</li>
       <li><i class="k-autonomy"></i>特別自治区域・災下東京</li>
       <li><i class="k-outer"></i>余災域の外周</li>
+    </ul>
+    <ul class="legend" id="site-legend" hidden>
+      <li><i class="k-corp"></i>企業都市（候補）</li>
+      <li><i class="k-auto"></i>自治特区（候補）</li>
+      <li><i class="k-slum"></i>スラム群</li>
     </ul>
   </aside>
 
@@ -45,6 +51,7 @@
   <script src="data/story.js"></script>
   <script src="map-style.js"></script>
   <script src="model.js"></script>
+  <script src="points-layer.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -6,7 +6,10 @@
   const $ = (id) => document.getElementById(id);
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const smooth = (t) => t * t * (3 - 2 * t);
-  const debug = new URLSearchParams(location.search).has("debug");
+  const query = new URLSearchParams(location.search);
+  const debug = query.has("debug");
+  // 描画が重い場合は ?density=0.3 などで事象数を減らせる
+  const density = clamp(Number(query.get("density")) || 1, 0.02, 2);
 
   // ---------- 本文と章ナビ ----------
   const formatTime = (minutes) => {
@@ -54,8 +57,11 @@
     return button;
   });
 
-  const features = window.MODEL.buildPoints(STORY);
-  const times = features.map((f) => f.properties.t).sort((a, b) => a - b);
+  const events = window.MODEL.buildEvents(STORY, density);
+  const timeList = [];
+  for (let i = 0; i < events.length; i += 4) if (events[i + 3] < 5) timeList.push(events[i + 2]);
+  const times = Float32Array.from(timeList).sort();
+  const pointsLayer = window.PointsLayer.create(events, STORY.model.center, window.MODEL.projection(STORY.model.center));
 
   // ---------- 地図 ----------
   const protocol = new pmtiles.Protocol();
@@ -95,6 +101,7 @@
     return element;
   }
 
+  let activeStep = -1;
   const labels = STORY.places.map(([name, lng, lat, type]) => ({
     element: addMarker(`place ${type} hidden`, name, lng, lat), type,
   }));
@@ -103,13 +110,25 @@
     addMarker(`node hidden ${side}`, name, lng, lat));
   const eventMarkers = steps.map((step) =>
     (step.events || []).map(([name, lng, lat, side = ""]) => addMarker(`event hidden ${side}`, name, lng, lat)));
+  const siteMarkers = {};
+  const makeSites = (type, list) => {
+    siteMarkers[type] = list.map(([name, lng, lat, side = ""]) =>
+      addMarker(`site ${type} hidden ${side}`, name, lng, lat));
+  };
+  makeSites("capital", STORY.sites.capital.list);
+  ["corp", "auto", "local"].forEach((type) => makeSites(type, STORY.sites[type]));
   const labelZoomRange = { pref: [0, 10.3], city: [8.6, 12.6], local: [11, 24] };
 
   function updateLabels() {
     const zoom = map.getZoom();
     labels.forEach(({ element, type }) => {
       const [min, max] = labelZoomRange[type];
-      element.classList.toggle("hidden", zoom < min || zoom >= max);
+      // 拠点を表示する章では、重なる市名を隠す
+      const crowded = type === "city" && steps[activeStep] && steps[activeStep].sites;
+      // 新都心のラベルと重なる市名も隠す
+      const capital = element.textContent === "前橋" && steps[activeStep]
+        && steps[activeStep].time >= STORY.sites.capital.since;
+      element.classList.toggle("hidden", crowded || capital || zoom < min || zoom >= max);
     });
   }
 
@@ -184,7 +203,6 @@
   // ---------- 描画 ----------
   let current = 0;
   let shownCount = -1;
-  let activeStep = -1;
   let dirty = true;
 
   const collection = (list) => ({ type: "FeatureCollection", features: list });
@@ -202,28 +220,26 @@
     return low;
   }
 
-  let meltRadius = -1;
+  let meltKey = "";
 
   function updateEvents(time, progress) {
     const count = countUntil(time);
     if (count !== shownCount) {
       shownCount = count;
-      const visible = ["<=", ["get", "t"], time];
-      map.setFilter("collapse-heat", visible);
-      map.setFilter("collapse-dot", visible);
       $("hud-count").textContent = count.toLocaleString("ja-JP");
     }
 
-    const i = Math.max(0, Math.ceil(progress) - 1);
-    const span = Math.max(12, (steps[Math.min(i + 1, steps.length - 1)].time - steps[i].time) * 0.3);
-    map.setFilter("collapse-pulse",
-      ["all", ["get", "pulse"], ["<=", ["get", "t"], time], [">", ["get", "t"], time - span]]);
+    // 直近に起きた事象を明るくする幅。章の時間間隔に合わせる
+    const i = clamp(Math.ceil(progress) - 1, 0, steps.length - 2);
+    pointsLayer.state.time = time;
+    pointsLayer.state.window = clamp((steps[i + 1].time - steps[i].time) * 0.06, 3, 60 * 24 * 10);
 
-    const radius = window.MODEL.interpolate(STORY.model.melt, time);
-    if (Math.abs(radius - meltRadius) > 0.05) {
-      meltRadius = radius;
+    const shape = window.MODEL.meltShape(STORY, time);
+    const key = `${shape.radius.toFixed(1)}/${shape.weight.toFixed(2)}/${shape.scale.toFixed(2)}`;
+    if (key !== meltKey) {
+      meltKey = key;
       map.getSource("melt").setData(collection(
-        radius > 0 ? [polygonFeature(window.MODEL.blob(STORY.model.center, radius))] : []));
+        shape.radius > 0.05 ? [polygonFeature(window.MODEL.meltRing(STORY, shape))] : []));
     }
   }
 
@@ -232,23 +248,33 @@
     activeStep = index;
     $("hud-area").textContent = step.area;
     $("hud-status").textContent = step.status;
-    $("zone-legend").hidden = !step.zones;
+    $("zone-legend").hidden = step.zones !== "full";
+    $("site-legend").hidden = !step.sites;
     sections.forEach((s, n) => s.classList.toggle("active", n === index));
     navButtons.forEach((b, n) => b.classList.toggle("active", n === index));
     eventMarkers.forEach((list, n) => list.forEach((e) => e.classList.toggle("hidden", n !== index)));
     nodeMarkers.forEach((e) => e.classList.toggle("hidden", !step.nodes));
+    Object.entries(siteMarkers).forEach(([type, list]) => {
+      const show = type === "capital"
+        ? step.time >= STORY.sites.capital.since
+        : Boolean(step.sites && step.sites.includes(type));
+      list.forEach((e) => e.classList.toggle("hidden", !show));
+    });
 
-    const visibility = step.zones ? "visible" : "none";
-    ["zone-inner", "zone-circle", "zone-circle-line", "zone-outer"].forEach((id) =>
-      map.setLayoutProperty(id, "visibility", visibility));
-    map.setPaintProperty("collapse-heat", "heatmap-opacity", step.zones ? 0.25 : heatOpacity);
-    map.setPaintProperty("collapse-dot", "circle-opacity", step.zones ? 0.25 : 0.9);
+    const show = (ids, visible) => ids.forEach((id) =>
+      map.setLayoutProperty(id, "visibility", visible ? "visible" : "none"));
+    show(["zone-inner", "zone-circle", "zone-outer"], step.zones === "full");
+    show(["zone-circle-line"], Boolean(step.zones));
+    show(["slums"], Boolean(step.sites && step.sites.includes("corp")));
+
+    pointsLayer.state.old = step.quiet ? 0.1 : step.zones === "full" ? 0.18 : 1;
+    pointsLayer.state.live = step.live ? 1 : 0;
     if (!step.wave) map.getSource("wave").setData(collection([]));
+    updateLabels();
   }
 
   function render(progress) {
     moveCamera(progress);
-    updateLabels();
 
     const i = Math.min(Math.floor(progress), steps.length - 2);
     const t = progress - i;
@@ -257,7 +283,8 @@
 
     const step = Math.round(progress);
     if (step !== activeStep) setStep(step);
-    $("hud-time").textContent = steps[step].label || formatTime(Math.min(time, STORY.model.end));
+    else updateLabels();
+    $("hud-time").textContent = steps[step].label || formatTime(time);
 
     if (debug) {
       const c = map.getCenter();
@@ -267,81 +294,79 @@
   }
 
   let previous = 0;
+  let odd = false;
 
   function frame(now) {
     const elapsed = previous ? Math.min(now - previous, 250) : 16.7;
     previous = now;
     const target = scrollProgress();
+    odd = !odd;
     if (dirty || Math.abs(target - current) > 0.0005) {
       // ホイールの段階的な入力をならす
       current = Math.abs(target - current) < 0.002 ? target : current + (target - current) * (1 - Math.pow(0.86, elapsed / 16.7));
       render(current);
       dirty = false;
+    } else if (odd) {
+      // 静止中は点のまたたきだけなので、半分の頻度で再描画する
+      map.triggerRepaint();
     }
-    const phase = (now % 1400) / 1400;
-    map.setPaintProperty("collapse-pulse", "circle-radius", 4 + 14 * phase);
-    map.setPaintProperty("collapse-pulse", "circle-stroke-opacity", 0.8 * (1 - phase));
 
     // 区部から波状に広がるパルス
     if (steps[activeStep] && steps[activeStep].wave) {
       const waves = [0, 0.5].map((shift) => {
         const p = (now / 3600 + shift) % 1;
-        return lineFeature(window.MODEL.blob(STORY.model.center, 2 + 120 * p, 0.04, 1));
+        return lineFeature(window.MODEL.ring(STORY.model.center, () => 2 + 120 * p, 0.04));
       });
       map.getSource("wave").setData(collection(waves));
     }
     requestAnimationFrame(frame);
   }
 
-  const heatOpacity = ["interpolate", ["linear"], ["zoom"], 7, 0.85, 11, 0.6, 14, 0.25];
+  // 圏央道に沿ったスラム群（位置は模式）
+  function slumFeatures() {
+    const random = window.MODEL.mulberry32(36);
+    const { circle } = STORY.zones;
+    const list = [];
+    for (let i = 0; i < circle.length - 1; i++) {
+      for (let n = 0; n < 7; n++) {
+        const t = random();
+        const lng = circle[i][0] + (circle[i + 1][0] - circle[i][0]) * t + (random() - 0.5) * 0.07;
+        const lat = circle[i][1] + (circle[i + 1][1] - circle[i][1]) * t + (random() - 0.5) * 0.06;
+        list.push({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [lng, lat] } });
+      }
+    }
+    return list;
+  }
 
   function addLayers() {
     const { circle, outer } = STORY.zones;
-    map.addSource("collapse", { type: "geojson", data: collection(features) });
     map.addSource("melt", { type: "geojson", data: collection([]) });
     map.addSource("wave", { type: "geojson", data: collection([]) });
+    map.addSource("slums", { type: "geojson", data: collection(slumFeatures()) });
     map.addSource("zone-inner", { type: "geojson", data: polygonFeature(circle) });
     map.addSource("zone-circle", { type: "geojson", data: lineFeature(circle) });
     map.addSource("zone-outer", { type: "geojson", data: lineFeature(outer) });
 
     const hidden = { visibility: "none" };
     map.addLayer({ id: "zone-inner", type: "fill", source: "zone-inner", layout: hidden,
-      paint: { "fill-color": "#965ac8", "fill-opacity": 0.22 } });
+      paint: { "fill-color": "#965ac8", "fill-opacity": 0.2 } });
     map.addLayer({ id: "melt-fill", type: "fill", source: "melt",
-      paint: { "fill-color": "#be286e", "fill-opacity": 0.28 } });
+      paint: { "fill-color": "#be286e", "fill-opacity": 0.3 } });
     map.addLayer({ id: "melt-edge", type: "line", source: "melt",
-      paint: { "line-color": "#ff5aa0", "line-width": 6, "line-blur": 6, "line-opacity": 0.8 } });
-    map.addLayer({ id: "collapse-heat", type: "heatmap", source: "collapse",
-      paint: {
-        "heatmap-weight": ["match", ["get", "m"], 3, 1, 2, 0.6, 0.35],
-        "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 7, 9, 10, 22, 13, 50],
-        "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 7, 0.12, 10, 0.3, 13, 0.7],
-        "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"],
-          0, "rgba(0,0,0,0)", 0.15, "rgba(90,30,120,0.45)", 0.45, "rgba(190,40,100,0.65)",
-          0.75, "rgba(235,55,70,0.75)", 1, "rgba(255,105,80,0.8)"],
-        "heatmap-opacity": heatOpacity,
-      } });
+      paint: { "line-color": "#ff5aa0", "line-width": 7, "line-blur": 7, "line-opacity": 0.85 } });
     map.addLayer({ id: "zone-circle", type: "line", source: "zone-circle",
       layout: { ...hidden, "line-join": "round", "line-cap": "round" },
-      paint: { "line-color": "#e8c468", "line-opacity": 0.3,
+      paint: { "line-color": "#e8c468", "line-opacity": 0.25,
         "line-width": ["interpolate", ["exponential", 2], ["zoom"], 7, 9, 11, 90] } });
+    map.addLayer(pointsLayer);
+    map.addLayer({ id: "slums", type: "circle", source: "slums", layout: hidden,
+      paint: { "circle-color": "#b9a98a", "circle-radius": 2.4, "circle-opacity": 0.85 } });
     map.addLayer({ id: "zone-circle-line", type: "line", source: "zone-circle", layout: hidden,
       paint: { "line-color": "#e8c468", "line-width": 2 } });
     map.addLayer({ id: "zone-outer", type: "line", source: "zone-outer", layout: hidden,
       paint: { "line-color": "#6fa8ff", "line-width": 2.5, "line-dasharray": [3, 2] } });
     map.addLayer({ id: "wave", type: "line", source: "wave",
       paint: { "line-color": "#d9b3ff", "line-width": 3, "line-blur": 2, "line-opacity": 0.7 } });
-    map.addLayer({ id: "collapse-pulse", type: "circle", source: "collapse",
-      paint: { "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": "#ff3b4e", "circle-stroke-width": 1.2 } });
-    map.addLayer({ id: "collapse-dot", type: "circle", source: "collapse",
-      paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"],
-          7, ["match", ["get", "m"], 3, 1.6, 2, 1.2, 0.8],
-          10, ["match", ["get", "m"], 3, 3, 2, 2.2, 1.6],
-          14, ["match", ["get", "m"], 3, 9, 2, 6, 4]],
-        "circle-color": ["match", ["get", "m"], 3, "#ff3b4e", 2, "#ff6d52", "#ffa468"],
-        "circle-opacity": 0.9,
-      } });
   }
 
   map.once("style.load", () => {

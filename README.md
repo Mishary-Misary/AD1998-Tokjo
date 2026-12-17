@@ -18,14 +18,15 @@ SCP二次創作「1998年」カノンの「東京事変」（2017年12月17日�
 python -m http.server 8000
 ```
 
-http://localhost:8000/scrollytelling/ を開く。URL の末尾に `?debug` を付けると、進行度・ズーム・中心座標が表示される。
+http://localhost:8000/scrollytelling/ を開く。URL の末尾に `?debug` を付けると、進行度・ズーム・中心座標が表示される。動作が重い場合は `?density=0.3` のように指定すると事象の数を減らせる。
 
 ## ファイル
 
 | ファイル | 内容 |
 | --- | --- |
 | `scrollytelling/data/story.js` | 章の本文と時刻、表示範囲、拡散モデルの数値、区域、地名。**内容の編集はここ** |
-| `scrollytelling/model.js` | 崩壊点と融解域の生成 |
+| `scrollytelling/model.js` | 崩壊事象と融解域の生成 |
+| `scrollytelling/points-layer.js` | 数十万件の事象を描く WebGL レイヤ |
 | `scenario.md` | 災害過程の仮案と根拠、未決定の点 |
 | `scrollytelling/map-style.js` | 地図の配色と表示するレイヤ |
 | `scrollytelling/app.js` | スクロール、カメラ移動、事象の描画 |
@@ -33,7 +34,7 @@ http://localhost:8000/scrollytelling/ を開く。URL の末尾に `?debug` を�
 
 ## 注意
 
-- 時刻の一部と崩壊点の分布は仮案。崩壊点の数は模式値。
+- 時刻の一部、事象の分布、拠点の名称と位置は仮案。事象の数は模式値。
 - 地図は国土地理院最適化ベクトルタイル（試験公開）を利用。現在の地図なので、作中世界のインフラとは異なる。
 - 圏央道と関東環状の線は、手入力の概略。
 

@@ -23,7 +23,7 @@ body {
 #story { position: relative; z-index: 2; }
 
 .step {
-  min-height: 140vh;
+  min-height: 125vh;
   display: flex;
   align-items: center;
   padding-left: 48px;
@@ -82,6 +82,11 @@ body {
 .legend i { display: inline-block; width: 16px; height: 2px; }
 .legend[hidden] { display: none; }
 .legend .k-key, .legend .k-severe, .legend .k-minor, .legend .k-melt, .legend .k-node { height: 8px; width: 8px; margin: 0 4px; border-radius: 50%; }
+.legend .k-oneoff, .legend .k-corp, .legend .k-auto, .legend .k-slum { height: 8px; width: 8px; margin: 0 4px; border-radius: 50%; }
+.legend .k-oneoff { background: #ffd659; }
+.legend .k-corp { background: #e8c468; border-radius: 1px; }
+.legend .k-auto { background: #6fe0d0; }
+.legend .k-slum { background: #b9a98a; width: 5px; height: 5px; margin: 0 5.5px; }
 .legend .k-node { border-radius: 0; transform: rotate(45deg); border: 1px solid #6fe0d0; }
 .legend .k-melt { background: rgba(190, 40, 110, 0.6); }
 .legend .k-circle, .legend .k-autonomy { height: 8px; }
@@ -154,7 +159,26 @@ body {
   border: 2px solid #6fe0d0;
 }
 .node span { color: #6fe0d0; }
-.event.left span, .node.left span { left: auto; right: 18px; }
+.site { pointer-events: none; }
+.site::before { content: ""; display: block; width: 9px; height: 9px; border: 1px solid var(--bg); }
+.site.corp::before { background: #e8c468; }
+.site.auto::before { background: #6fe0d0; border-radius: 50%; }
+.site.local::before { width: 6px; height: 6px; background: #9cb7a8; border-radius: 50%; }
+.site.capital::before { width: 13px; height: 13px; background: #fff; border: 3px solid #6fa8ff; }
+.site span {
+  position: absolute;
+  left: 14px;
+  top: -6px;
+  white-space: nowrap;
+  font-size: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 0 6px;
+}
+.site.local span { font-size: 11px; color: var(--muted); border: 0; }
+.site.capital span { color: #cfe0ff; font-weight: bold; }
+.event.left span, .node.left span, .site.left span { left: auto; right: 16px; }
+.site.hidden { display: none; }
 .event.hidden, .node.hidden { display: none; }
 
 #credits {
