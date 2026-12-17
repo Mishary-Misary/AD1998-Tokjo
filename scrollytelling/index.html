@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AD1998 東京事変｜災害拡散記録（モックアップ）</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="map" aria-label="関東地方の事象分布図"></div>
+
+  <aside id="hud">
+    <div class="hud-row"><span>表示域</span><strong id="hud-area">—</strong></div>
+    <div class="hud-row"><span>経過時刻</span><strong id="hud-time">T+00:00</strong></div>
+    <div class="hud-row hud-count"><span>観測事象</span><strong id="hud-count">0</strong></div>
+    <ul class="legend">
+      <li><i class="k-key"></i>主要事象</li>
+      <li><i class="k-minor"></i>散発事象</li>
+      <li><i class="k-pref"></i>都県界</li>
+      <li><i class="k-jr"></i>JR線</li>
+      <li><i class="k-rail"></i>私鉄・地下鉄</li>
+      <li><i class="k-highway"></i>高速道路</li>
+      <li><i class="k-road"></i>国道</li>
+    </ul>
+  </aside>
+
+  <nav id="dots" aria-label="章の移動"></nav>
+  <main id="story"></main>
+  <div id="notice" hidden></div>
+  <pre id="debug" hidden></pre>
+
+  <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js"></script>
+  <script src="data/story.js"></script>
+  <script src="map-style.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

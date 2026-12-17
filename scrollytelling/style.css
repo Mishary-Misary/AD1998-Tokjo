@@ -1,0 +1,134 @@
+:root {
+  --bg: #0b0f14;
+  --panel: rgba(11, 15, 20, 0.86);
+  --line: #2a3542;
+  --text: #dbe3ea;
+  --muted: #7f8d9b;
+  --alert: #ff3b4e;
+  --minor: #ff9a62;
+  --card-width: 380px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Yu Gothic UI", "Yu Gothic", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+}
+
+#map { position: fixed !important; inset: 0; }
+
+/* ---- 本文カード ---- */
+#story { position: relative; z-index: 2; }
+
+.step {
+  min-height: 160vh;
+  display: flex;
+  align-items: center;
+  padding-left: 48px;
+}
+.step:first-child { min-height: 100vh; }
+
+.card {
+  width: var(--card-width);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--alert);
+  padding: 24px 26px;
+  opacity: 0.25;
+  transition: opacity 0.35s;
+}
+.step.active .card { opacity: 1; }
+
+.card .time {
+  font-family: Consolas, "SF Mono", monospace;
+  color: var(--alert);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+}
+.card h2 { font-size: 22px; margin: 6px 0 12px; letter-spacing: 0.04em; }
+.card p { font-size: 14px; line-height: 1.9; }
+.card .hint { margin-top: 16px; color: var(--muted); font-size: 12px; }
+
+/* ---- HUD ---- */
+#hud {
+  position: fixed;
+  z-index: 3;
+  top: 20px;
+  right: 20px;
+  width: 210px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 14px 16px;
+  font-size: 12px;
+}
+.hud-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.hud-row span { color: var(--muted); }
+.hud-row strong { font-family: Consolas, "SF Mono", monospace; font-size: 15px; }
+.hud-count strong { color: var(--alert); font-size: 24px; }
+
+.legend { list-style: none; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; }
+.legend li { display: flex; align-items: center; gap: 8px; line-height: 1.9; color: var(--muted); }
+.legend i { display: inline-block; width: 16px; height: 2px; }
+.legend .k-key, .legend .k-minor { height: 8px; width: 8px; margin: 0 4px; border-radius: 50%; }
+.k-key { background: var(--alert); }
+.k-minor { background: var(--minor); }
+.k-pref { background: repeating-linear-gradient(90deg, #8fa3b8 0 5px, transparent 5px 8px); }
+.k-jr { background: #c7d0d9; }
+.k-rail { background: #4f7f8c; }
+.k-highway { background: #a8843f; }
+.k-road { background: #55606d; }
+
+/* ---- 章ナビ ---- */
+#dots {
+  position: fixed;
+  z-index: 3;
+  right: 24px;
+  top: 58%;
+  transform: translateY(-20%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#dots button {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+#dots button.active { background: var(--alert); border-color: var(--alert); }
+
+/* ---- 地名ラベル ---- */
+.place { pointer-events: none; white-space: nowrap; text-shadow: 0 0 4px var(--bg), 0 0 4px var(--bg); }
+.place.pref { font-size: 15px; letter-spacing: 0.4em; color: #8fa3b8; }
+.place.city { font-size: 12px; color: #aab7c4; }
+.place.local { font-size: 12px; color: #aab7c4; }
+.place.hidden { display: none; }
+
+.maplibregl-ctrl-attrib { background: var(--panel) !important; color: var(--muted); }
+.maplibregl-ctrl-attrib a { color: var(--muted) !important; }
+
+#notice {
+  position: fixed;
+  z-index: 4;
+  bottom: 40px;
+  right: 20px;
+  max-width: 340px;
+  background: var(--panel);
+  border: 1px solid var(--alert);
+  padding: 10px 14px;
+  font-size: 12px;
+}
+
+#debug {
+  position: fixed;
+  z-index: 4;
+  bottom: 12px;
+  left: 12px;
+  background: #000;
+  padding: 8px;
+  font-size: 11px;
+}
