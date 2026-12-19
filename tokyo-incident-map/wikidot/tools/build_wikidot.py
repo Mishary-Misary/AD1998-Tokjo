@@ -11,6 +11,10 @@
   - ステージ内の要素を、章全体にかけた view-timeline（--story）で動かす。
       カメラ（--z と translate）、点の層の不透明度、融解域（clip-path の頂点補間）、HUD、ラベル。
   - 点は SVG のデータ URI（背景画像）。1点あたり約10バイトの「M x y h0」を丸い線端で描く。
+  - 背景地図は物語の範囲の四方に25%ずつ足した150%の箱に描き、四辺をぼかす（画面が横長でも途切れない）。
+  - カメラは章ごとに倍率と位置を持ち、章のあいだは keyframe ごとの animation-timing-function で
+    加減速する。離れた章へは、いったん引いてから寄る「飛行」の中間 keyframe を挟む。
+  - 地名は places.py の階層つきの表から、章ごとのカメラ位置で重なりを避けて選ぶ。
   - JavaScript、html ブロック、外部ファイルは使わない。
 """
 import json
@@ -22,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import basemap  # noqa: E402
+from places import PLACES  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 OUT_DIR = HERE.parent
@@ -30,7 +35,7 @@ N = D["N"]
 CH = D["chapters"]
 U = 1 / (N - 1)                     # 1章ぶんの進行度
 FADE = 0.15 * U                     # 切替の半幅（章の0.15）
-ZMAX = 4.5
+HALF = 0.18 * U                     # カメラが止まっている時間の半幅（章の0.18）。残りが移動の時間
 LON0, LON_SPAN, LAT_N, LAT_SPAN = 136.9, 4.8, 38.3915, 3.883
 PX = 1000                           # 層のSVGの座標系
 
@@ -102,34 +107,93 @@ def step_knots(values, on="opacity:1", off="opacity:0"):
     return knots
 
 
+def level_knots(levels):
+    """章ごとの濃さの列 → 切替部分だけ傾ける knots"""
+    knots = [(0.0, f"opacity:{levels[0]:g}")]
+    for i in range(N - 1):
+        if levels[i] != levels[i + 1]:
+            knots.append((boundary(i) - FADE, f"opacity:{levels[i]:g}"))
+            knots.append((boundary(i) + FADE, f"opacity:{levels[i + 1]:g}"))
+    knots.append((1.0, f"opacity:{levels[-1]:g}"))
+    return knots
+
+
 # ---------------------------------------------------------------- カメラ
 def clamp(v, a, b):
     return max(a, min(b, v))
 
 
-def camera(bounds, kind):
-    """章の表示範囲→(z, translateX%, translateY%)。translate は地図の一辺に対する割合"""
+# 画面の想定。S は地図の箱の一辺（px）、W,H は画面。長さはすべて S を1とした割合。
+#   wu,hu : カードやHUDを除いて地図を見せられる幅・高さ
+#   sx,sy : 注目点を画面の中心からずらす量（+は右・下）
+#   wr,hr : 画面の幅・高さ（S に対する割合）
+LAYOUTS = {
+    # スマホ縦持ち 390x780。カードは下半分（ボトムシート）
+    "tall": dict(W=390, H=780, S=390, wu=1.0, hu=1.04, sx=0.0, sy=-0.27, wr=1.0, hr=2.0, zmin=1.0, zmax=6.0, fly_min=0.75),
+    # PC 1440x900。S = min(幅, 高さ*1.25)。カードは左下、注目点は右上寄りに置く
+    "wide": dict(W=1440, H=900, S=1125, wu=0.79, hu=0.62, sx=0.10, sy=0.01, wr=1.28, hr=0.8, zmin=0.55, zmax=4.5, fly_min=0.45),
+}
+EASE_IN, EASE_OUT = "cubic-bezier(.45,0,1,1)", "cubic-bezier(0,0,.55,1)"
+EASE_IO = "cubic-bezier(.55,0,.2,1)"
+
+
+def view_t(lay, z, cx, cy):
+    """注目点 (cx,cy) を中心に z 倍で見るときの translate（S に対する割合）"""
+    lim = max(0.0, 0.75 * z - 0.5 * lay["wr"])         # 150%の箱の外が見え過ぎない範囲
+    tx = clamp(-z * (cx - 0.5), -lim, lim) + lay["sx"]
+    ty = -z * (cy - 0.5) + lay["sy"]
+    return tx, ty
+
+
+def camera(bounds, lay):
+    """章の表示範囲 → dict(z, cx, cy, tx, ty)。cx,cy は地図の箱の中の位置（0〜1）"""
     w, s, e, n = bounds
     bw, bh = (e - w) / LON_SPAN, (n - s) / LAT_SPAN
     cx, cy = ((w + e) / 2 - LON0) / LON_SPAN, (LAT_N - (s + n) / 2) / LAT_SPAN
-    if kind == "tall":      # 幅:高さ = 1:2 のスマホ縦持ちを想定
-        k_w, k_h, shift = 1.0, 1.04, 0.27
-    else:                   # 幅:高さ = 1:1.1 のPCを想定
-        k_w, k_h, shift = 1.0, 0.68, 0.15
-    z = clamp(min(k_w / bw, k_h / bh) * 0.9, 1.0, ZMAX)
-    tx = clamp(-z * (cx - 0.5), -0.5 * (z - 1), 0.5 * (z - 1))
-    ty = -z * (cy - 0.5) - shift
-    return z, tx * 100, ty * 100
+    z = clamp(min(lay["wu"] / bw, lay["hu"] / bh) * 0.9, lay["zmin"], lay["zmax"])
+    tx, ty = view_t(lay, z, cx, cy)
+    return dict(z=z, cx=cx, cy=cy, tx=tx, ty=ty)
+
+
+def fly_z(lay, a, b):
+    """離れた2つの視点のあいだで、いったん引く倍率。引く必要がなければ None"""
+    need_w = abs(a["cx"] - b["cx"]) + (lay["wu"] / a["z"] + lay["wu"] / b["z"]) / 2
+    need_h = abs(a["cy"] - b["cy"]) + (lay["hu"] / a["z"] + lay["hu"] / b["z"]) / 2
+    zm = 0.9 * min(lay["wu"] / need_w, lay["hu"] / need_h)
+    zlow = min(a["z"], b["z"])
+    zm = clamp(zm, lay["fly_min"], zlow)
+    return zm if zm < 0.8 * zlow else None
+
+
+def cam_decl(z, tx, ty, timing=None):
+    d = f"--z:{z:.2f};translate:{tx * 100:.1f}% {ty * 100:.1f}%"
+    return d + (f";animation-timing-function:{timing}" if timing else "")
 
 
 def camera_keyframes(kind):
-    knots = []
-    for i, c in enumerate(CH):
-        z, tx, ty = camera(c["bounds"], kind)
-        decl = f"--z:{z:.2f};translate:{tx:.1f}% {ty:.1f}%"
-        knots.append((p_of(i) - 0.3 * U, decl))
-        knots.append((p_of(i) + 0.3 * U, decl))
-    return keyframes("x-cam-" + kind, knots), [camera(c["bounds"], kind)[0] for c in CH]
+    """カメラの @keyframes と、章ごとのカメラ（重なり回避に使う）を返す"""
+    lay = LAYOUTS[kind]
+    cams = [camera(c["bounds"], lay) for c in CH]
+    knots, flights = [], 0
+    for i, cm in enumerate(cams):
+        base = (cm["z"], cm["tx"], cm["ty"])
+        knots.append((p_of(i) - HALF if i else 0.0, cam_decl(*base)))
+        if i == N - 1:
+            knots.append((p_of(i) + HALF, cam_decl(*base)))
+            knots.append((1.0, cam_decl(*base)))
+            break
+        nxt = cams[i + 1]
+        zm = fly_z(lay, cm, nxt)
+        if zm is None:
+            knots.append((p_of(i) + HALF, cam_decl(*base, timing=EASE_IO)))
+        else:
+            flights += 1
+            knots.append((p_of(i) + HALF, cam_decl(*base, timing=EASE_IN)))
+            mx, my = (cm["cx"] + nxt["cx"]) / 2, (cm["cy"] + nxt["cy"]) / 2
+            tx, ty = view_t(lay, zm, mx, my)
+            knots.append(((p_of(i) + HALF + p_of(i + 1) - HALF) / 2, cam_decl(zm, tx, ty, timing=EASE_OUT)))
+    body = "".join(f"{pct(p)}{{{d}}}" for p, d in knots)
+    return f"@keyframes x-cam-{kind}{{{body}}}", cams, flights
 
 
 # ---------------------------------------------------------------- SVG のデータ URI
@@ -227,29 +291,138 @@ def source_links(basis):
     return "　".join(parts)
 
 
+# ---------------------------------------------------------------- 地名の選択（重なり回避）
+PLACE_STYLE = {1: ("gz", 12.5), 2: ("gy", 11), 3: ("gq", 10), 4: ("gq", 10), "pref": ("gp", 12)}
+TIER_Z = {1: 0.0, 2: 1.5, 3: 2.6, 4: 3.6}
+FIXED_FS = {"gn": 11, "gk": 11, "gc": 11, "ga": 11, "gl": 11, "gr": 11, "gm": 11, "gb": 11}
+EVENT_OFF = {0: 0, 1: 13, 2: -13, 3: 26, 4: -26}
+
+
+def text_w(name, fs, spacing=0.0):
+    return sum((fs if ord(c) > 0x2E7F else fs * 0.58) + spacing for c in name)
+
+
+def lonlat_p(lon, lat):
+    return (lon - LON0) / LON_SPAN, (LAT_N - lat) / LAT_SPAN
+
+
+def PLACE_ITEMS(prefs):
+    """優先順の地名（県名ラベル・階層1 → 県名 → 階層2 → 3 → 4）。dict(name,p,tier,cls,fs)"""
+    items = []
+    for name, lon, lat, tier in PLACES:
+        cls, fs = PLACE_STYLE[tier]
+        items.append(dict(name=name, p=list(lonlat_p(lon, lat)), tier=tier, cls=cls, fs=fs, sp=0.0))
+    for pr in prefs:
+        cls, fs = PLACE_STYLE["pref"]
+        items.append(dict(name=pr["name"], p=pr["p"], tier="pref", cls=cls, fs=fs, sp=fs * 0.2))
+    order = {1: 0, "pref": 1, 2: 2, 3: 3, 4: 4}
+    return sorted(items, key=lambda it: order[it["tier"]])        # 同じ階層の中は表の順
+
+
+def fixed_obstacles(groups):
+    """章ごとの、すでに出ている固定ラベル [(名前, x, y, 幅, 左向きか, 縦のずれ)]"""
+    out = [[] for _ in range(N)]
+    for key, (items, active) in groups.items():
+        for k, it in enumerate(items):
+            ev = key.startswith("ge")
+            fs = 12 if ev else FIXED_FS.get(key, 11)
+            off = EVENT_OFF[k % 5] if (ev and len(items) > 1) else 0
+            left = it.get("side") == "left" and not ev
+            for i in range(N):
+                if active[i]:
+                    out[i].append((it["name"], it["p"][0], it["p"][1], text_w(it["name"], fs), left, off))
+    return out
+
+
+def _project(lay, cam, x, y):
+    return (lay["W"] / 2 + (cam["tx"] + cam["z"] * (x - 0.5)) * lay["S"],
+            lay["H"] / 2 + (cam["ty"] + cam["z"] * (y - 0.5)) * lay["S"])
+
+
+def _rect(sx, sy, w, left=False, off=0, pad=2):
+    x0, x1 = (sx - 9 - w, sx + 4) if left else (sx - 4, sx + 9 + w)
+    return (x0 - pad, sy - 7 + off - pad, x1 + pad, sy + 7 + off + pad)
+
+
+def _hit(a, b):
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _in_region(kind, lay, sx, sy):
+    W, H = lay["W"], lay["H"]
+    if kind == "tall":
+        return -6 <= sx <= W + 6 and 100 <= sy <= 0.74 * H
+    return -6 <= sx <= W + 6 and 100 <= sy <= H - 8 and not (sx < 480 and sy > H - 440)
+
+
+def _cull(kind, cams, fixed, places):
+    """各章で、倍率・視野・重なりを見て残す地名。(残る, 視野に入る) を章×地名で返す"""
+    lay = LAYOUTS[kind]
+    keep = [[False] * N for _ in places]
+    seen = [[False] * N for _ in places]
+    for i in range(N):
+        cam = cams[i]
+        taken, names = [], []
+        for nm, x, y, w, left, off in fixed[i]:
+            sx, sy = _project(lay, cam, x, y)
+            taken.append(_rect(sx, sy, w, left, off))
+            taken.append((sx - 5, sy - 5, sx + 5, sy + 5))
+            names.append(nm)
+        for idx, pl in enumerate(places):
+            sx, sy = _project(lay, cam, *pl["p"])
+            if not _in_region(kind, lay, sx, sy):
+                continue
+            seen[idx][i] = True
+            if pl["tier"] == "pref":
+                if cam["z"] >= 2.0:
+                    continue
+            elif cam["z"] < TIER_Z[pl["tier"]]:
+                continue
+            if any(pl["name"] in nm for nm in names):
+                continue
+            w = text_w(pl["name"], pl["fs"], pl["sp"])
+            r = _rect(sx, sy, w, pad=1) if pl["cls"] != "gp" else (sx - 2, sy - 7, sx + w + 2, sy + 7)
+            dot = (sx - 4, sy - 4, sx + 4, sy + 4)
+            if any(_hit(r, t) or _hit(dot, t) for t in taken):
+                continue
+            taken.append(r)
+            keep[idx][i] = True
+    return keep, seen
+
+
+def choose_places(cams_tall, cams_wide, fixed, prefs):
+    places = PLACE_ITEMS(prefs)
+    kt, st = _cull("tall", cams_tall, fixed, places)
+    kw, sw = _cull("wide", cams_wide, fixed, places)
+    vis = []
+    for idx in range(len(places)):
+        # 縦持ちの視野に入るものは縦持ちの判定に従う。縦持ちの視野の外にあるものは横長の判定で出す
+        vis.append([kt[idx][i] or (kw[idx][i] and not st[idx][i]) for i in range(N)])
+    stats = {
+        "places": len(places),
+        "per_chapter_tall": [sum(kt[idx][i] for idx in range(len(places))) for i in range(N)],
+        "per_chapter_wide": [sum(kw[idx][i] for idx in range(len(places))) for i in range(N)],
+        "unused": [pl["name"] for idx, pl in enumerate(places) if not any(vis[idx])],
+    }
+    return vis, stats
+
+
 # ---------------------------------------------------------------- 本体
 def build(geojson):
     base = basemap.build(geojson)
     css, wiki = [], []
-    cam_tall, z_tall = camera_keyframes("tall")
-    cam_wide, z_wide = camera_keyframes("wide")
+    cam_tall, cams_tall, fly_tall = camera_keyframes("tall")
+    cam_wide, cams_wide, fly_wide = camera_keyframes("wide")
+    z_tall, z_wide = [c["z"] for c in cams_tall], [c["z"] for c in cams_wide]
 
     # ---- マーカー（ラベルつきの点）
     mk = D["markers"]
-    marker_defs = []   # (cls_group, name, p, side, active_by_chapter)
-    z_t = z_tall
 
     def flag_chapters(fn):
         return [bool(fn(c, i)) for i, c in enumerate(CH)]
 
-    def crowded(c):
-        f = c["flags"]
-        return bool(f["sites"] or f["rim"] or f["major"])
-
+    # 固定のマーカー（章の内容に結びついたもの）。地名の重なり回避では「すでにある文字」として扱う
     groups = {
-        "gp": (mk["prefs"], flag_chapters(lambda c, i: z_t[i] < 2.0 and not crowded(c))),
-        "gy": (mk["cities"], flag_chapters(lambda c, i: not crowded(c))),
-        "gq": (mk["locals"], flag_chapters(lambda c, i: z_t[i] >= 3.0 and not c["events"])),
         "gn": (mk["nodes"], flag_chapters(lambda c, i: c["flags"]["nodes"])),
         "gk": (mk["capital"], flag_chapters(lambda c, i: i >= 17)),
         "gc": (mk["corp"], flag_chapters(lambda c, i: "corp" in c["flags"]["sites"])),
@@ -263,9 +436,16 @@ def build(geojson):
         if c["events"]:
             groups[f"ge{i}"] = (c["events"], [j == i for j in range(N)])
 
+    fixed = fixed_obstacles(groups)                       # 章ごとの [(矩形の作り方に要る情報)]
+    place_vis, place_stats = choose_places(cams_tall, cams_wide, fixed, mk["prefs"])
+    for k, pl in enumerate(PLACE_ITEMS(mk["prefs"])):
+        groups[f"pl{k}"] = ([pl], place_vis[k])
+
     pos_css, marker_html, vis_css, vis_names = [], [], [], {}
     mid = 0
     for key, (items, active) in groups.items():
+        if not any(active):
+            continue
         # 同じ表示パターンの群は keyframes を共有する
         pattern = "".join("1" if a else "0" for a in active)
         if pattern not in vis_names:
@@ -279,7 +459,7 @@ def build(geojson):
             side = " x-ml" if it.get("side") == "left" and not key.startswith("ge") else ""
             if key.startswith("ge") and len(items) > 1:
                 side += f" x-o{k % 5}"
-            gclass = "gp" if key == "gp" else "gy" if key == "gy" else "gq" if key == "gq" else "ge" if key.startswith("ge") else key
+            gclass = it.get("cls") or ("ge" if key.startswith("ge") else key)
             marker_html.append(
                 f"[[div class=\"x-m x-{gclass}{side} x-p{mid} {group_cls}\"]]\n{wiki_text(it['name'])}\n[[/div]]"
             )
@@ -324,11 +504,20 @@ def build(geojson):
     rubble_svg = svg_wrap(
         "".join(f"<path d='{path_abs(poly)}' fill='rgb(141,123,104)' fill-opacity='.5' stroke='rgb(216,199,172)' stroke-width='1.6' stroke-linejoin='round'/>" for poly in z["rubble"])
     )
+    EXT = "0 0 3750 3750"
     base_svg = svg_wrap(
-        f"<path d='{base['fill']}' fill='rgb(20,27,35)' stroke='rgb(59,74,90)' stroke-width='3' stroke-linejoin='round'/>"
+        f"<path d='{base['fill']}' fill='rgb(20,27,35)' stroke='rgb(59,74,90)' stroke-width='2.4' stroke-linejoin='round'/>"
         f"<path d='{base['border']}' fill='none' stroke='rgb(143,163,184)' stroke-opacity='.38' stroke-width='2' stroke-dasharray='10 7'/>",
-        "0 0 2500 2500",
+        EXT,
     )
+    net = json.loads((HERE / "net.json").read_text(encoding="utf-8"))
+    net_svg = svg_wrap(
+        f"<path d='{basemap.lines_path(net['rail'])}' fill='none' stroke='rgb(111,224,208)' stroke-opacity='.62' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/>"
+        f"<path d='{basemap.lines_path(net['road'])}' fill='none' stroke='rgb(214,170,84)' stroke-opacity='.7' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/>",
+        EXT,
+    )
+    net_levels = [0.35 if c["flags"]["quiet"] else 0.55 if c["flags"]["zones"] == "full" else 0.9 for c in CH]
+    net_kf = keyframes("x-k-net", level_knots(net_levels))
 
     zones_flags = [c["flags"]["zones"] != "" for c in CH]
     zones_full = [c["flags"]["zones"] == "full" for c in CH]
@@ -354,13 +543,13 @@ def build(geojson):
     animated_classes = (
         [f".x-k-{n}" for n, _ in layer_names]
         + [f".x-k-h{i}" for i in range(N)]
-        + [".x-k-melt", ".x-k-zr", ".x-k-zf", ".x-k-rb", ".x-k-pb", ".x-k-cb", ".x-k-wv0", ".x-k-wv1", ".x-map"]
+        + [".x-k-melt", ".x-k-zr", ".x-k-zf", ".x-k-rb", ".x-k-pb", ".x-k-cb", ".x-k-wv0", ".x-k-wv1", ".x-map", ".x-k-net"]
         + [f".{v}" for v in vis_names.values()]
     )
 
     css.append(CSS_STATIC)
     css.append("".join(pos_css))
-    css.append(f".x-base{{background-image:{data_uri(base_svg)}}}")
+    css.append(f".x-base{{background-image:{data_uri(base_svg)}}}.x-net{{background-image:{data_uri(net_svg)}}}")
     css.append(f".x-zr{{background-image:{data_uri(zone_ref)}}}.x-zf{{background-image:{data_uri(zone_full)}}}.x-rb{{background-image:{data_uri(rubble_svg)}}}")
     css.append(f".x-wv{{left:{cx * 100:.2f}%;top:{cy * 100:.2f}%}}")
     css.append("".join(layer_rules))
@@ -373,13 +562,13 @@ def build(geojson):
     css.append("".join(f".x-k-{n}{{animation-name:x-k-{n}}}" for n, _ in layer_names))
     css.append("".join(f".x-k-h{i}{{animation-name:x-k-h{i}}}" for i in range(N)))
     css.append("".join(f".{v}{{animation-name:{v}}}" for v in vis_names.values()))
-    css.append(".x-k-melt{animation-name:x-k-melt}.x-k-zr{animation-name:x-k-zr}.x-k-zf{animation-name:x-k-zf}.x-k-rb{animation-name:x-k-rb}.x-k-pb{animation-name:x-k-pb}.x-k-cb{animation-name:x-k-cb}")
+    css.append(".x-k-melt{animation-name:x-k-melt}.x-k-zr{animation-name:x-k-zr}.x-k-zf{animation-name:x-k-zf}.x-k-rb{animation-name:x-k-rb}.x-k-pb{animation-name:x-k-pb}.x-k-cb{animation-name:x-k-cb}.x-k-net{animation-name:x-k-net}")
     css.append("".join(layer_kf))
-    css.append("".join(hud_kf) + melt_kf + zr_kf + zf_kf + rb_kf + bar_kf + cnt_kf + "".join(vis_css))
+    css.append("".join(hud_kf) + melt_kf + net_kf + zr_kf + zf_kf + rb_kf + bar_kf + cnt_kf + "".join(vis_css))
     css.append("@media (prefers-reduced-motion:no-preference){")
     css.append(".x-map{animation-name:x-cam-tall}.x-k-wv0{animation-name:x-k-wv0}.x-k-wv1{animation-name:x-k-wv1}")
     css.append(cam_tall + "".join(wave_kf))
-    css.append("@media (min-aspect-ratio:11/10){.x-map{animation-name:x-cam-wide}" + cam_wide + "}")
+    css.append("@media (min-aspect-ratio:1/1){.x-map{animation-name:x-cam-wide}" + cam_wide + "}")
     css.append(".x-sp{animation:x-blink 3.4s ease-in-out infinite}")
     css.append("}")      # reduced-motion
     css.append("}")      # supports
@@ -395,7 +584,7 @@ def build(geojson):
     w.append('[[div class="x-stage"]]')
     w.append('[[div class="x-pb x-k-pb"]]\n[[/div]]')
     w.append('[[div class="x-map"]]')
-    w.append('[[div class="x-base x-l"]]\n[[/div]]')
+    w.append('[[div class="x-ext"]]\n[[div class="x-base x-l"]]\n[[/div]]\n[[div class="x-net x-l x-k-net"]]\n[[/div]]\n[[/div]]')
     w.append('[[div class="x-zf x-l x-k-zf"]]\n[[/div]]')
     w.append('[[div class="x-meltw x-l"]]\n[[div class="x-melt x-k-melt"]]\n[[/div]]\n[[/div]]')
     w.append('[[div class="x-zr x-l x-k-zr"]]\n[[/div]]')
@@ -449,6 +638,7 @@ def build(geojson):
         "source_bytes": len(source.encode()), "css_bytes": len(css_text.encode()), "divs": opens,
         "markers": n_markers, "layers": len(D["layers"]), "dots": D["totals"]["kept"],
         "base_bytes": len(data_uri(base_svg)), "z_tall": [round(v, 2) for v in z_tall], "z_wide": [round(v, 2) for v in z_wide],
+        "flights": {"tall": fly_tall, "wide": fly_wide}, "places": place_stats,
     }
     return source, css_text, stats
 
@@ -460,20 +650,24 @@ CSS_STATIC = r"""
  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic","Noto Sans JP","Meiryo",sans-serif;color:var(--x-ink);line-height:1.7;margin:0 0 2em}
 .x-root p{margin:0;padding:0}
 .x-root a{color:#8fd6ff}
-.x-intro,.x-outro{background:#0b0f14;border:1px solid var(--x-line);padding:1em 1.1em;font-size:.9em}
+.x-intro,.x-outro{background:#0b0f14;border:1px solid var(--x-line);padding:1em 1.1em;font-size:.9em;max-width:46rem;margin:1em auto;box-sizing:border-box}
 .x-intro .x-it{font-size:1.5em;line-height:1.3;margin:0 0 .3em}
 .x-lg{margin:.7em 0;font-size:.85em;color:var(--x-mut)}
 .x-lg span{display:inline-block;margin-right:1.1em}
 .x-lg span:before{content:"";display:inline-block;width:.7em;height:.7em;border-radius:50%;margin-right:.4em;vertical-align:-.05em;background:var(--c)}
-.x-c1{--c:#ff3b4f}.x-c2{--c:#ffa369}.x-c3{--c:#ffd659}.x-c4{--c:#8fd6ff}.x-c5{--c:rgba(190,40,110,.8)}.x-c6{--c:#e8c468}
+.x-c1{--c:#ff3b4f}.x-c2{--c:#ffa369}.x-c3{--c:#ffd659}.x-c4{--c:#8fd6ff}.x-c5{--c:rgba(190,40,110,.8)}.x-c6{--c:#e8c468}.x-c7{--c:#6fe0d0}.x-c8{--c:#d6aa54}
 .x-note{color:var(--x-mut);font-size:.85em}
 .x-story{position:relative;view-timeline:--story block;background:var(--x-sea)}
 .x-stage{position:sticky;top:var(--x-top);height:100vh;height:100svh;overflow:hidden;overflow:clip;background:var(--x-sea);z-index:0}
 .x-stage:after{content:"";position:absolute;left:0;right:0;top:0;bottom:0;z-index:4;pointer-events:none;background:linear-gradient(#070a0f 0,rgba(7,10,15,0) 15%,rgba(7,10,15,0) 60%,#070a0f 95%)}
 .x-stage+.x-ch{margin-top:-100vh;margin-top:-100svh}
-.x-map{position:absolute;left:0;top:50%;width:100%;aspect-ratio:1/1;margin-top:-50%;transform-origin:50% 50%;scale:var(--z)}
+.x-map{position:absolute;left:50%;top:50%;width:100%;aspect-ratio:1/1;margin:-50% 0 0 -50%;transform-origin:50% 50%;scale:var(--z)}
+.x-map{width:min(100%,125vh);margin:calc(min(100%,125vh) / -2) 0 0 calc(min(100%,125vh) / -2)}
+.x-map{width:min(100%,125svh);margin:calc(min(100%,125svh) / -2) 0 0 calc(min(100%,125svh) / -2)}
+.x-ext{position:absolute;left:-25%;top:-25%;width:150%;height:150%;pointer-events:none;-webkit-mask-image:linear-gradient(to right,transparent,#000 10%,#000 90%,transparent),linear-gradient(transparent,#000 10%,#000 90%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 10%,#000 90%,transparent),linear-gradient(transparent,#000 10%,#000 90%,transparent);mask-composite:intersect}
+.x-net{opacity:.7}
+#page-content .x-ext{max-width:none}  /* Sigma-9 の #page-content div{max-width:100%} に勝つ */
 .x-l,.x-d{position:absolute;left:0;top:0;width:100%;height:100%;background-repeat:no-repeat;background-size:100% 100%;pointer-events:none}
-.x-base{-webkit-mask-image:linear-gradient(transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(transparent,#000 8%,#000 92%,transparent)}
 .x-d{opacity:.7}
 .x-d-x4,.x-sg{display:none}
 .x-meltw{filter:drop-shadow(0 0 3px rgba(255,90,160,.95))}
@@ -485,8 +679,9 @@ CSS_STATIC = r"""
 .x-ml{padding:0 8px 0 0;transform-origin:100% 50%;translate:-100% 0}
 .x-ml:before{left:auto;right:-3px}
 .x-gp{font-size:10px;letter-spacing:.2em;color:#8d9aa8;padding:0}.x-gp:before{display:none}
-.x-gp,.x-gy{opacity:1}
-.x-gy{--mc:#9fb0c0;color:#b9c6d2}.x-gq{--mc:#5e6b78;font-size:10px;color:#8d9aa8}
+.x-gp,.x-gz{opacity:1}
+.x-gz{--mc:#e4eaf0;color:#eef3f7;font-size:12.5px;font-weight:bold}
+.x-gy{--mc:#9fb0c0;color:#b9c6d2}.x-gq{--mc:#5e6b78;font-size:10px;color:#9aa7b4}
 .x-gn{--mc:#6fe0d0;color:#6fe0d0}.x-gn:before{border-radius:0;rotate:45deg;background:none;border:1px solid #6fe0d0}
 .x-gk{--mc:#fff;color:#fff;font-weight:bold}.x-gk:before{box-shadow:0 0 0 2px #ff4a5c}
 .x-gc{--mc:#e8c468;color:#e8c468}.x-gc:before{border-radius:1px}
@@ -517,13 +712,26 @@ CSS_STATIC = r"""
 .x-cx{font-size:10.5px;color:var(--x-mut);margin-top:8px;padding-top:6px;border-top:1px solid var(--x-line)}
 .x-hero .x-ct{font-size:30px}
 @keyframes x-blink{0%,100%{opacity:.15}45%,60%{opacity:1}}
-@media (max-width:760px){.x-ct{font-size:19px}.x-hero .x-ct{font-size:26px}.x-cp{font-size:12.5px}.x-card{padding:12px 14px 14px}.x-ht{font-size:15px}.x-hn{font-size:18px}}
+#content-wrap{max-width:none;margin:0 auto}
+#content-wrap #main-content{margin:0;padding:0;max-width:none}
+#content-wrap #page-title{margin:.6em 0 .5em;padding:0 .8em}
+@media (min-width:768px){
+#content-wrap #side-bar{position:fixed;top:0;left:0;bottom:0;height:100%;width:17em;box-sizing:border-box;padding:1em;overflow-y:auto;z-index:50;background:#fff;border-right:1px solid #ccc;box-shadow:0 0 14px rgba(0,0,0,.35);transform:translateX(calc(-100% + 14px));transition:transform .25s ease-in-out}
+#content-wrap #side-bar:hover,#content-wrap #side-bar:focus-within{transform:none}
+}
+@media (min-aspect-ratio:1/1){
+.x-stage:after{background:linear-gradient(#070a0f 0,rgba(7,10,15,0) 9%,rgba(7,10,15,0) 92%,#070a0f 100%)}
+.x-card{right:auto;left:16px;bottom:16px;width:min(28rem,42%);border:1px solid var(--x-line);border-top:2px solid #a8281f}
+.x-hud{right:auto;width:min(34rem,50%)}
+.x-hero .x-ct{font-size:26px}
+}
+@media (max-width:760px){.x-intro,.x-outro{margin:1em .6em}.x-ct{font-size:19px}.x-hero .x-ct{font-size:26px}.x-cp{font-size:12.5px}.x-card{padding:12px 14px 14px}.x-ht{font-size:15px}.x-hn{font-size:18px}}
 """
 
 # @supports 内で、スクロール連動の初期状態（見えない）に切り替える
 SUPPORTS_STATE = r"""
 .x-d{opacity:0}.x-d-x4{display:block}.x-sg{display:block}.x-sp{opacity:.6}
-.x-m,.x-gp{opacity:0}
+.x-m,.x-gp,.x-gz{opacity:0}
 .x-cbw{display:block}.x-h{opacity:0}.x-zf,.x-rb{opacity:0}.x-zr{opacity:0}.x-melt{opacity:1}
 """
 
@@ -535,7 +743,7 @@ INTRO = """[[div class="x-intro"]]
 このページは、東京事変の災害過程を、スクロールに合わせて動く地図で見るための補助資料です。点の数・位置・一部の時刻は見せ方のための模式値（仮案）で、設定の確定値ではありません。
 [[/div]]
 [[div class="x-lg"]]
-[[span class="x-c1"]]激甚な崩壊[[/span]] [[span class="x-c2"]]小規模な崩壊[[/span]] [[span class="x-c3"]]関東外の単発災害[[/span]] [[span class="x-c4"]]2015年の軽微な異常[[/span]] [[span class="x-c5"]]融解域[[/span]] [[span class="x-c6"]]圏央道（トーキョー・サークル）[[/span]]
+[[span class="x-c1"]]激甚な崩壊[[/span]] [[span class="x-c2"]]小規模な崩壊[[/span]] [[span class="x-c3"]]関東外の単発災害[[/span]] [[span class="x-c4"]]2015年の軽微な異常[[/span]] [[span class="x-c5"]]融解域[[/span]] [[span class="x-c6"]]圏央道（トーキョー・サークル）[[/span]] [[span class="x-c7"]]幹線鉄道[[/span]] [[span class="x-c8"]]高速道路・主要国道[[/span]]
 [[/div]]
 [[div class="x-note"]]
 下へスクロールすると、2015年から2043年12月の終息まで、25の画面を順にたどれます。
@@ -547,7 +755,7 @@ OUTRO = """[[div class="x-outro"]]
 出典：[https://scp-jp.wikidot.com/tokyo-incidents 東京事変（Ryu JP）]、[https://pseudo-scp-jp.wikidot.com/1998-tokyo-jihen-alternative 東京事変・オルタナティヴ]、[https://pseudo-scp-jp.wikidot.com/1998-tokyo-circle トーキョー・サークル]、[https://pseudo-scp-jp.wikidot.com/msr:headcanon-about-tokjo MSR: headcanon about Tokjo]ほか。
 [[/div]]
 [[div class="x-note"]]
-海岸線・都県界は地球地図日本（国土地理院）を簡略化。圏央道と余災域の外周は手入力の概略線です。
+海岸線・都県界は地球地図日本（国土地理院）を簡略化。幹線鉄道と高速道路・主要国道の線は Natural Earth（パブリックドメイン）を簡略化した概略で、路線名は付けていません。圏央道と余災域の外周は手入力の概略線です。
 [[/div]]
 [[/div]]"""
 

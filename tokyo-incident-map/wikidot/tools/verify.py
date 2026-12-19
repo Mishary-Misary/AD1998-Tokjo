@@ -34,19 +34,21 @@ PROBE = """(i) => {
 
 with sync_playwright() as p:
     b = p.chromium.launch()
-    for name, vp, dpr in (("m", {"width": 390, "height": 780}, 2), ("pc", {"width": 1440, "height": 900}, 1)):
+    for name, vp, dpr in (("m", {"width": 390, "height": 780}, 2), ("pc", {"width": 1440, "height": 900}, 1), ("t", {"width": 1024, "height": 768}, 1)):
         ctx = b.new_context(viewport=vp, device_scale_factor=dpr)
         page = ctx.new_page()
         errs = []
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
-        page.goto(PREVIEW); page.wait_for_timeout(600)
+        page.goto(PREVIEW); page.mouse.move(vp['width'] - 5, 5); page.wait_for_timeout(600)
         info = page.evaluate("""() => ({
           supports: CSS.supports('animation-timeline: view()'),
           anims: document.getAnimations().length,
           timeline: document.getAnimations()[0] && document.getAnimations()[0].timeline && document.getAnimations()[0].timeline.constructor.name,
           storyH: document.querySelector('.x-story').offsetHeight, vh: innerHeight,
-          stageH: document.querySelector('.x-stage').offsetHeight })""")
+          stageH: document.querySelector('.x-stage').offsetHeight,
+          stageW: document.querySelector('.x-stage').offsetWidth, vw: innerWidth,
+          mapPx: Math.round(document.querySelector('.x-map').offsetWidth) })""")
         print(name, json.dumps(info, ensure_ascii=False))
         for i in chapters:
             r = page.evaluate(PROBE, i); page.wait_for_timeout(250)
