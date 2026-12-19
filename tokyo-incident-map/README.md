@@ -26,6 +26,7 @@ URL の末尾に `?debug` を付けると進行度・ズーム・中心座標が
 | `app.js` | スクロール、カメラ移動、本文の生成 |
 | `style.css` | 画面の見た目。末尾の `@media` がスマホ用 |
 | `scenario.md` | 災害過程の仮案と根拠、未決定の点 |
+| `svg/` | 地図だけを層ごとに分けた単体SVG。線の太さと層の表示を後から変えられる |
 | `wikidot/` | JavaScriptなしで Wikidot に載せる版（貼り付け用ソース、プレビュー、作り方）。[wikidot/README.md](wikidot/README.md) |
 
 ## 注意
