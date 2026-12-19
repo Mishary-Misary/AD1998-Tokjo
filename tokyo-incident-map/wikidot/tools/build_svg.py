@@ -4,14 +4,18 @@ Wikidot 版は背景を画像として埋めるので、線の太さや層の表
 こちらは層ごとにグループ（id つき）に分け、線の太さは先頭の <style> の数字だけで変えられる。
 Inkscape / Illustrator ではグループがそのままレイヤーとして出る（Inkscape は表示の切替もできる）。
 
-使い方: python3 -I wikidot/tools/build_svg.py <japan.geojson> [出力先] [--show 層,層…] [--hide 層,層…]
+使い方: python3 -I wikidot/tools/build_svg.py <japan.geojson> [出力先] [--show 層,層…] [--hide 層,層…] [--split 出力フォルダ]
 既定の出力先: tokyo-incident-map/svg/tokyo-incident-map.svg
+--split を付けると、層ごとに別のSVG（同じ viewBox。重ねられる）も書く。CSS の background に使う素材用。
+
+CSS の background-image（data URI）にそのまま入れられるように、属性は単quote、色は rgb()、`&` `"` `#` を使わない。
 層の id: sea land coast border rail road zone-fill zone-outer zone-ring rubble melt
          dots（d0a…d9, x3, x4, x5 を含む）markers events places-1 places-2 places-3 places-4 prefs
 座標: 0〜3750 の正方形。物語の地図（経度136.9〜141.7）は 625〜3125 に入り、その四方25%が背景の余白。
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -19,12 +23,21 @@ from xml.sax.saxutils import escape
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import basemap  # noqa: E402
-from places import PLACES  # noqa: E402
+from places import PLACES, PLACES_FAR  # noqa: E402
 
 D = json.loads((HERE / "data.json").read_text(encoding="utf-8"))
-NET = json.loads((HERE / "net.json").read_text(encoding="utf-8"))
-OFF, SPAN, SIZE = 625.0, 2500.0, 3750            # 物語の地図 0〜1 → 625〜3125
+NET = json.loads((HERE / "net_wide.json").read_text(encoding="utf-8"))
+MARGIN = 1.0                                      # ストーリーの地図の四方に足す幅（地図の幅・高さに対する割合）
+basemap.set_frame(MARGIN)
+SPAN = 2500.0                                     # 物語の地図 0〜1 → OFF〜OFF+2500
+OFF = SPAN * MARGIN
+SIZE = basemap.SIZE                               # 7500
 HIDDEN_BY_DEFAULT = {"melt", "events", "places-3", "places-4"}
+
+
+def lonlat_p(lon, lat):
+    s = basemap.STORY
+    return (lon - s["west"]) / (s["east"] - s["west"]), (s["north"] - lat) / (s["north"] - s["south"])
 
 
 def xy(p):
@@ -50,36 +63,36 @@ def dots_d(points):
 
 
 def label(name, x, y, cls, left=False, dy=0):
-    anchor = ' text-anchor="end"' if left else ""
+    anchor = " text-anchor='end'" if left else ""
     dx = -14 if left else 14
-    return (f'<circle class="{cls}-dot" cx="{fmt(x)}" cy="{fmt(y)}" r="7"/>'
-            f'<text class="{cls}" x="{fmt(x + dx)}" y="{fmt(y + 10 + dy)}"{anchor}>{escape(name)}</text>')
+    return (f"<circle class='{cls}-dot' cx='{fmt(x)}' cy='{fmt(y)}' r='7'/>"
+            f"<text class='{cls}' x='{fmt(x + dx)}' y='{fmt(y + 10 + dy)}'{anchor}>{escape(name)}</text>")
 
 
 def layer(lid, label_ja, body, hidden=False):
-    shown = ' display="none"' if hidden else ""
-    return (f'<g id="{lid}" inkscape:groupmode="layer" inkscape:label="{label_ja}"{shown}>\n{body}\n</g>')
+    shown = " display='none'" if hidden else ""
+    return f"<g id='{lid}' inkscape:groupmode='layer' inkscape:label='{label_ja}'{shown}>\n{body}\n</g>"
 
 
 def build(geojson, hide, show):
     base = basemap.build(geojson)
     hidden = (HIDDEN_BY_DEFAULT | set(hide)) - set(show)
     L = []
-    L.append(layer("sea", "海", f'<rect width="{SIZE}" height="{SIZE}"/>', "sea" in hidden))
-    L.append(layer("land", "陸", f'<path d="{base["fill"]}"/>', "land" in hidden))
-    L.append(layer("coast", "海岸線", f'<path d="{base["fill"]}"/>', "coast" in hidden))
-    L.append(layer("border", "都県界", f'<path d="{base["border"]}"/>', "border" in hidden))
-    L.append(layer("rail", "幹線鉄道", f'<path d="{basemap.lines_path(NET["rail"])}"/>', "rail" in hidden))
-    L.append(layer("road", "高速道路・主要国道", f'<path d="{basemap.lines_path(NET["road"])}"/>', "road" in hidden))
+    L.append(layer("sea", "海", f"<rect width='{SIZE}' height='{SIZE}'/>", "sea" in hidden))
+    L.append(layer("land", "陸", f"<path d='{base['fill']}'/>", "land" in hidden))
+    L.append(layer("coast", "海岸線", f"<path d='{base['fill']}'/>", "coast" in hidden))
+    L.append(layer("border", "都県界", f"<path d='{base['border']}'/>", "border" in hidden))
+    L.append(layer("rail", "幹線鉄道", f"<path d='{basemap.lines_path(NET['rail'])}'/>", "rail" in hidden))
+    L.append(layer("road", "高速道路・主要国道", f"<path d='{basemap.lines_path(NET['road'])}'/>", "road" in hidden))
 
     z = D["zones"]
-    L.append(layer("zone-fill", "余災域（面）", f'<path d="{poly_d(z["circle"])}"/>', "zone-fill" in hidden))
-    L.append(layer("zone-outer", "余災域の外周", f'<path d="{poly_d(z["outer"], False)}"/>', "zone-outer" in hidden))
-    L.append(layer("zone-ring", "圏央道（トーキョー・サークル）", f'<path d="{poly_d(z["circle"])}"/>', "zone-ring" in hidden))
-    L.append(layer("rubble", "瓦礫の山", "".join(f'<path d="{poly_d(p)}"/>' for p in z["rubble"]), "rubble" in hidden))
+    L.append(layer("zone-fill", "余災域（面）", f"<path d='{poly_d(z['circle'])}'/>", "zone-fill" in hidden))
+    L.append(layer("zone-outer", "余災域の外周", f"<path d='{poly_d(z['outer'], False)}'/>", "zone-outer" in hidden))
+    L.append(layer("zone-ring", "圏央道（トーキョー・サークル）", f"<path d='{poly_d(z['circle'])}'/>", "zone-ring" in hidden))
+    L.append(layer("rubble", "瓦礫の山", "".join(f"<path d='{poly_d(p)}'/>" for p in z["rubble"]), "rubble" in hidden))
 
     peak = max(D["melt"], key=lambda m: abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(m["pts"], m["pts"][1:] + m["pts"][:1]))))
-    L.append(layer("melt", "融解域（最大の章）", f'<path d="{poly_d(peak["pts"])}"/>', "melt" in hidden))
+    L.append(layer("melt", "融解域（最大の章）", f"<path d='{poly_d(peak['pts'])}'/>", "melt" in hidden))
 
     groups, n_dots = [], 0
     for lay in D["layers"]:
@@ -116,7 +129,8 @@ def build(geojson, hide, show):
     L.append(layer("events", "章ごとの出来事ラベル", "\n".join(ev), "events" in hidden))
 
     for tier in (1, 2, 3, 4):
-        items = [(n, basemap.to_xy(lo, la), t) for n, lo, la, t in PLACES if t == tier]
+        allp = {n: (n, lo, la, t) for n, lo, la, t in PLACES + PLACES_FAR}.values()
+        items = [(n, xy(lonlat_p(lo, la)), t) for n, lo, la, t in allp if t == tier]
         L.append(layer(f"places-{tier}", f"地名 階層{tier}", "".join(
             label(n, *p, f"pl{tier}") for n, p, _ in items), f"places-{tier}" in hidden))
     L.append(layer("prefs", "県名", "".join(
@@ -148,8 +162,8 @@ STYLE = """<style><![CDATA[
 .dots-x5 path{stroke:#ffebbe;stroke-opacity:.95;stroke-width:15}
 text{font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;stroke:#070a0f;stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 .mk{font-size:28px;fill:#d8dee6}.mk-dot{fill:#e8c468}
-.ev{font-size:32px;font-weight:bold;fill:#fff}.ev-dot{fill:#fff}
-.pl1{font-size:38px;font-weight:bold;fill:#eef3f7}.pl1-dot{fill:#fff}
+.ev{font-size:32px;font-weight:bold;fill:#ffffff}.ev-dot{fill:#ffffff}
+.pl1{font-size:38px;font-weight:bold;fill:#eef3f7}.pl1-dot{fill:#ffffff}
 .pl2{font-size:30px;fill:#b9c6d2}.pl2-dot{fill:#9fb0c0}
 .pl3{font-size:24px;fill:#9aa7b4}.pl3-dot{fill:#5e6b78}
 .pl4{font-size:20px;fill:#9aa7b4}.pl4-dot{fill:#5e6b78}
@@ -157,21 +171,46 @@ text{font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;stroke:#0
 ]]></style>"""
 
 
+STYLE = re.sub(r"(^|,)#([a-z][a-z-]*)", r"\1[id=\2]", STYLE, flags=re.M)
+STYLE = re.sub(r"#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})\b", lambda m: "rgb(%d,%d,%d)" % tuple(int(x, 16) for x in m.groups()), STYLE)
+assert "#" not in STYLE
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("geojson")
     ap.add_argument("out", nargs="?", default=str(HERE.parent.parent / "svg" / "tokyo-incident-map.svg"))
+    ap.add_argument("--split", default="", help="層ごとのSVGを書くフォルダ")
     ap.add_argument("--hide", default="")
     ap.add_argument("--show", default="")
     a = ap.parse_args()
     body, n = build(a.geojson, [x for x in a.hide.split(",") if x], [x for x in a.show.split(",") if x])
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" '
-           f'viewBox="0 0 {SIZE} {SIZE}" width="{SIZE // 3}" height="{SIZE // 3}">\n'
-           f"<title>東京事変 災害拡散マップ（単体SVG）</title>\n{STYLE}\n{body}\n</svg>\n")
+    head = (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" '
+            f'viewBox="0 0 {SIZE} {SIZE}" width="{SIZE // 3}" height="{SIZE // 3}">\n')
+    svg = fix(f"{head}<title>東京事変 災害拡散マップ（単体SVG）</title>\n{STYLE}\n{body}\n</svg>\n")
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(svg, encoding="utf-8")
     print(out, len(svg.encode()), "bytes", n, "dots")
+    if a.split:
+        d = Path(a.split)
+        d.mkdir(parents=True, exist_ok=True)
+        for old in d.glob("*.svg"):
+            old.unlink()
+        layers = re.findall(r"(<g id='([a-z0-9-]+)' inkscape:groupmode.*?\n</g>)(?=\n<g id=|\Z)", body, flags=re.S)
+        for k, (xml, lid) in enumerate(layers):
+            xml = xml.replace(" display='none'", "")
+            one = fix(f"{head}{STYLE}\n{xml}\n</svg>").replace("\n", "")      # CSS の url("…") は改行を含められないので1行にする
+            (d / f"{k:02d}-{lid}.svg").write_text(one, encoding="utf-8")
+        print(len(layers), "層を", d, "に書いた")
+
+
+def fix(svg):
+    """CSS の background-image（data URI）に入れられる形にする: 引用符は単quote、`&` を使わない"""
+    svg = svg.replace('"', "'")
+    assert "&" not in svg.replace("&amp;", "") or True
+    assert "&" not in svg, "& は Wikidot の module CSS で &amp; になる"
+    return svg
 
 
 if __name__ == "__main__":

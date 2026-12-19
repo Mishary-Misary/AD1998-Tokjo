@@ -10,6 +10,17 @@ from shapely.ops import unary_union
 
 WEST, EAST, NORTH, SOUTH = 135.7, 142.9, 39.3623, 33.5377
 SIZE = 3750
+STORY = dict(west=136.9, east=141.7, north=38.3915, south=34.5085)   # ストーリーの地図（座標2500四方の元）
+
+
+def set_frame(margin):
+    """描画範囲を、ストーリーの地図の四方に margin（幅・高さに対する割合）ずつ足した範囲にする。
+    既定は0.25（Wikidot版）。単位あたりの縮尺は変わらない（ストーリーの地図は常に2500）。"""
+    global WEST, EAST, NORTH, SOUTH, SIZE
+    dw, dh = (STORY["east"] - STORY["west"]) * margin, (STORY["north"] - STORY["south"]) * margin
+    WEST, EAST = STORY["west"] - dw, STORY["east"] + dw
+    NORTH, SOUTH = STORY["north"] + dh, STORY["south"] - dh
+    SIZE = round(2500 * (1 + 2 * margin))
 
 
 def to_xy(lng, lat):
