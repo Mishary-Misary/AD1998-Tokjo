@@ -50,6 +50,8 @@ SCP Wiki 系の Sigma-9 テーマは、本文を `#content-wrap{max-width:1040px
 - `.x-ext`（150%の背景）だけ `#page-content .x-ext{max-width:none}` で `max-width:100%` に勝つ。これがないと背景が幅100%に切られる（プレビューで実際に起きた）。
 - ヘッダー、トップバー、フッターは触らない。サイドバーは隠さずたたむだけ。
 
+CSS の仕組みの解説は [CSS-GUIDE.md](CSS-GUIDE.md)。
+
 ## 元の地図との対応
 
 | 元の機能 | Wikidot版 |
@@ -120,6 +122,7 @@ python3 -I wikidot/tools/verify.py /tmp/shots
 | ファイル | 内容 |
 | --- | --- |
 | `tokyo-incident-map.wikidot.txt` | Wikidotに貼るソース |
+| `CSS-GUIDE.md` | CSSの解説書（仕組み、クラスの意味、直し方） |
 | `preview.html` | 近似のWikidot枠でのプレビュー（ソースを変換して作る） |
 | `tools/extract_data.js` | 元モデルを実行し、点・融解域・件数・地点を `data.json` に出す |
 | `tools/data.json` | 上の出力（約125KB） |
