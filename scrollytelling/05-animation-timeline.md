@@ -217,6 +217,31 @@ document.querySelectorAll(".step").forEach((el) => io.observe(el));
 - 対応: スタイルクエリ（`@container style(--名前: 値)`）は、Chrome/Edge 111以降、Safari 18以降、Firefox 151以降。`animation-timeline` の対応（§8）と合わせて見ること。
 - Wikidotの `[[module CSS]]` で `@property` や `@container` が通るかは**未確認**。
 
+### 6.2 章を増減しても、割合を計算し直さない（ツール）
+
+スクロール連動のカメラ（レシピC）は、`@keyframes` の%が「章の数」で決まるので、章を足すたびに全部の%が変わる。
+`examples/tools/make_camera.py` は、**章のリストから、このCSSを作り直す**。
+
+章のリスト（1行1章。「x y 倍率」、`#` 以降は注釈）:
+
+```
+0 0 1       # 章0 全体
+-12 6 2     # 章1
+14 -9 3     # 章2
+0 0 1       # 章3
+```
+
+```
+python3 -I examples/tools/make_camera.py chapters.txt --mode fly      # §6.1 の方式（時間で進む）
+python3 -I examples/tools/make_camera.py chapters.txt --mode scrub    # レシピC の方式（スクロール量に比例）
+```
+
+- **fly**: 出力は `@container style(--idx:N)` の並びと、`--idx` の最大値（章の数−1）。%の計算はもともと要らず、章の行を足せば、行が1つ増えるだけ。
+- **scrub**: 出力の中身は [make_keyframes.py](examples/tools/make_keyframes.py) と同じ。章の数に応じて、%と見出しの切り替えを計算し直す。
+- 章の位置（x, y）と倍率は、数字を直接書く。地図の座標からの換算は、ツールの範囲外。
+- 確かめた範囲: fly で6章のリストから作ったCSSを、§6.1の見本に差し込み、Chromium 158で全6章の行き先（位置・倍率・番号）が合うことを確かめた。scrubの出力は、既存の `make_keyframes.py` の出力と同じ形（動作は03の見本で確認済みの範囲）。
+- 注意: 章の**HTML**（章の数だけ `<section>` を並べる）は、手で足す。ツールが作るのはCSSだけ。
+
 ## 7. 落とし穴
 
 | 症状 | 原因・対処 |

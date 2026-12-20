@@ -42,6 +42,7 @@
 | [examples/02-html-js.html](examples/02-html-js.html) | HTML + JavaScript の最小例（ライブラリなし） |
 | [examples/03-animation-timeline.html](examples/03-animation-timeline.html) | `animation-timeline` のレシピ集（読み進めバー、カードの出現、章に合わせた点灯） |
 | [examples/04-css-flyto.html](examples/04-css-flyto.html) | CSSだけの fly-to（引いて・動いて・寄る）。章が切り替わると時間で進む |
+| [examples/tools/make_camera.py](examples/tools/make_camera.py) | 章のリストから、カメラ移動のCSSを作る（fly-to方式と、スクロール連動方式。章の増減に対応） |
 | [examples/tools/make_keyframes.py](examples/tools/make_keyframes.py) | 章の数と構図から keyframes を作る |
 | [examples/tools/wikidot_to_html.py](examples/tools/wikidot_to_html.py) | `wikidot-minimal.txt` を簡易変換して `01-css-only.html` を作る |
 
