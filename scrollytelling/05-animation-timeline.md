@@ -90,7 +90,7 @@ animation-range: entry 25% cover 50%;     /* entryの25%から、coverの50%ま�
 
 ## 5. コピーして使えるレシピ
 
-いずれも、[examples/03-animation-timeline.html](examples/03-animation-timeline.html) に入っていて、Chromiumで確かめた（§8）。
+いずれも、[examples/03-animation-timeline.html](examples/03-animation-timeline.html) に入っていて、Chromiumで確かめた（§9）。
 
 ### A. 読み進めバー（ページ全体の進み具合）
 
@@ -149,7 +149,39 @@ animation-range: entry 25% cover 50%;     /* entryの25%から、coverの50%ま�
 
 見本では、章2が画面を通る間だけランプが点き、また消える。
 
-## 6. 落とし穴
+## 6. 地図の移動は flyTo、時計は animation-timeline
+
+地図ライブラリの**カメラ（中心・倍率）はJavaScriptの中の状態**で、CSSのプロパティではない。
+だから `animation-timeline` では動かせない。地図を別の場所へ動かすときは、`flyTo`（時間で進む、引いて移動して寄る動き）に任せるのがよい。
+役割は次のように分ける。
+
+| 動かすもの | 使うもの | 理由 |
+| --- | --- | --- |
+| 地図のカメラ移動 | `map.flyTo()` | 引く→移動→寄るの曲線を、ライブラリが作ってくれる |
+| 章のカード・見出し・凡例の出入り | `animation-timeline`（レシピB） | CSSだけで足り、軽い |
+| ページの進み具合バー | `animation-timeline`（レシピA） | 同上 |
+| CSSだけの環境（Wikidot）の舞台移動 | レシピC（スクロール連動） | `flyTo` はJavaScriptなので使えない |
+
+つまり、**「移動」は章を切り替えた時に `flyTo` を1回呼ぶ。周りの飾りだけCSSの時計にする**。
+
+```js
+const io = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    const c = chapters[Number(e.target.dataset.i)];
+    map.flyTo({ center: c.center, zoom: c.zoom, speed: 0.8, curve: 1.42 });
+  }
+}, { rootMargin: "-50% 0px -50% 0px" });
+document.querySelectorAll(".step").forEach((el) => io.observe(el));
+```
+
+- `speed`（既定1.2）は移動の速さ、`curve`（既定1.42）は途中でどれだけ引くか。大きいほど大きく引く。MapLibreのドキュメントで確認した。
+- `essential` を付けなければ、「視差を減らす」設定のとき、MapLibreは移動の動きを省く。付けると、設定に関係なく動く。**動きを省くほうが安全**なので、付けない。
+- 章をまたいで素早くスクロールすると、`flyTo` が続けて呼ばれる。後の呼び出しが前を置き換えて、最後の章に向かうはずだが、**未確認**。
+- 実装の流れは [04](04-html-js.md) の§3.4、MapLibreの公式の例は [02](02-references.md) のF。
+- このコードは**動かして確かめていない（未確認）**。地図のタイルをネットワークから取るため、確認できる環境が必要。
+
+## 7. 落とし穴
 
 | 症状 | 原因・対処 |
 | --- | --- |
@@ -173,7 +205,7 @@ animation-range: entry 25% cover 50%;     /* entryの25%から、coverの50%ま�
 
 JavaScriptから判定するなら `CSS.supports("animation-timeline: view()")`（04の§4）。
 
-## 7. 対応状況と、似て非なるもの
+## 8. 対応状況と、似て非なるもの
 
 | 項目 | 状況 |
 | --- | --- |
@@ -183,7 +215,7 @@ JavaScriptから判定するなら `CSS.supports("animation-timeline: view()")`�
 
 「スクロールトリガー」は、スクロール位置をきっかけに**時間で再生する**もの。この文書の「スクロールに合わせて動く」とは別物なので、混同しない。
 
-## 8. 確かめた範囲
+## 9. 確かめた範囲
 
 - 見本 `examples/03-animation-timeline.html` を、Chromium 158（Playwright、スマホ幅390×780）で確かめた。
   - 視差を減らさない設定: 読み進めバーが0→1に伸びる、カードの不透明度が0→1に変わる、ランプが章2の間だけ点く。
