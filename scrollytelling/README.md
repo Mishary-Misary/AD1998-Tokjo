@@ -19,7 +19,7 @@
 | [02-references.md](02-references.md) | 参考資料集（歴史、実装解説、ライブラリ、仕様、対応状況、地図、アクセシビリティ） | 一次資料に当たりたい |
 | [03-wikidot-css-only.md](03-wikidot-css-only.md) | Wikidot・CSS完結の実装手順。最小例つき | SCP財団Wikiに載せたい |
 | [04-html-js.md](04-html-js.md) | HTML（JavaScript併用）の実装手順。最小例つき | 自前のページ・地図で作りたい |
-| [05-animation-timeline.md](05-animation-timeline.md) | `animation-timeline` の使い方。時計の種類、範囲、レシピ、地図の移動（`flyTo`）との使い分け | 「スクロールで動く」CSSの中身が知りたい |
+| [05-animation-timeline.md](05-animation-timeline.md) | `animation-timeline` の使い方。時計の種類、範囲、レシピ、地図の移動（`flyTo`）との使い分け、CSSだけの fly-to | 「スクロールで動く」CSSの中身が知りたい |
 
 どちらで作るか迷ったら、次の表で選ぶ。
 
@@ -41,6 +41,7 @@
 | [examples/01-css-only.html](examples/01-css-only.html) | 上のソースを、ブラウザで確かめられる形に変換したもの（生成物） |
 | [examples/02-html-js.html](examples/02-html-js.html) | HTML + JavaScript の最小例（ライブラリなし） |
 | [examples/03-animation-timeline.html](examples/03-animation-timeline.html) | `animation-timeline` のレシピ集（読み進めバー、カードの出現、章に合わせた点灯） |
+| [examples/04-css-flyto.html](examples/04-css-flyto.html) | CSSだけの fly-to（引いて・動いて・寄る）。章が切り替わると時間で進む |
 | [examples/tools/make_keyframes.py](examples/tools/make_keyframes.py) | 章の数と構図から keyframes を作る |
 | [examples/tools/wikidot_to_html.py](examples/tools/wikidot_to_html.py) | `wikidot-minimal.txt` を簡易変換して `01-css-only.html` を作る |
 
@@ -48,7 +49,7 @@
 
 ## 確かめた範囲
 
-- `examples/03-animation-timeline.html` も同じ条件（Chromium 158）で確かめた。詳細は [05](05-animation-timeline.md) の§9。
+- `examples/03-animation-timeline.html` と `examples/04-css-flyto.html` も同じ条件（Chromium 158）で確かめた。詳細は [05](05-animation-timeline.md) の§9。
 - 最小例2つは、Chromium（Playwright）で、スマホ幅（390×780）、章ごとのスクロール、「視差を減らす」設定の有無を確かめた。
 - Safari、Firefox、実機のiPhone、本物のWikidotでは確かめていない。該当する記述には「未確認」と書いてある。
 - 参考資料のURLは調査時点（2026年12月）に開いたもの。内容は変わりうる。

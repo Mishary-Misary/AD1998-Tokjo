@@ -160,9 +160,9 @@ animation-range: entry 25% cover 50%;     /* entryの25%から、coverの50%ま�
 | 地図のカメラ移動 | `map.flyTo()` | 引く→移動→寄るの曲線を、ライブラリが作ってくれる |
 | 章のカード・見出し・凡例の出入り | `animation-timeline`（レシピB） | CSSだけで足り、軽い |
 | ページの進み具合バー | `animation-timeline`（レシピA） | 同上 |
-| CSSだけの環境（Wikidot）の舞台移動 | レシピC（スクロール連動） | `flyTo` はJavaScriptなので使えない |
+| CSSだけの環境（Wikidot）の舞台移動 | レシピC（スクロール連動）、または§6.1（CSSだけの fly-to） | `flyTo` はJavaScriptなので使えない |
 
-つまり、**「移動」は章を切り替えた時に `flyTo` を1回呼ぶ。周りの飾りだけCSSの時計にする**。
+つまり、**地図の「移動」は章を切り替えた時に `flyTo` を1回呼ぶ。周りの飾りだけCSSの時計にする**。CSSの舞台なら、§6.1の方法で、CSSだけでも同じ動きが作れる。
 
 ```js
 const io = new IntersectionObserver((entries) => {
@@ -180,6 +180,42 @@ document.querySelectorAll(".step").forEach((el) => io.observe(el));
 - 章をまたいで素早くスクロールすると、`flyTo` が続けて呼ばれる。後の呼び出しが前を置き換えて、最後の章に向かうはずだが、**未確認**。
 - 実装の流れは [04](04-html-js.md) の§3.4、MapLibreの公式の例は [02](02-references.md) のF。
 - このコードは**動かして確かめていない（未確認）**。地図のタイルをネットワークから取るため、確認できる環境が必要。
+
+### 6.1 CSSだけでも fly-to は作れる
+
+地図ライブラリを使わず、CSSの舞台（`translate` と `scale`）を動かす場合は、**CSSだけで「時間で進む fly-to」が作れる**。
+スクロール連動（レシピC）は「スクロール量に比例」する動きで、止めれば止まる。ここでは、章が切り替わったらあとは時間で進む。
+
+しくみは3つ。
+
+1. **章の番号を、スクロールで切り替える。** `@property` で整数の変数 `--idx` を登録し、`animation-timeline` で 0→N−1 に動かす。整数なので、章の中間で番号が切り替わる。
+2. **番号ごとの行き先を、スタイルクエリで書く。** `@container style(--idx: 1) { … }` の中に、章1の行き先（`translate` と `scale`）を書く。これは普通の宣言なので、**`transition` が働き**、時間で進む。
+3. **「引いて寄る」の山を、別の要素の `animation` で足す。** `transition` だけでは直線の移動になる。そこで、舞台を二重にし、内側に「途中で倍率が下がって戻る」`@keyframes` を付ける。章の番号が変わるたびに、`animation-name` を交互に切り替えて、再生を最初からやり直す。
+
+```css
+@property --idx { syntax: "<integer>"; inherits: true; initial-value: 0 }
+@keyframes idx  { from { --idx: 0 } to { --idx: 3 } }
+.story { animation: idx auto linear both;
+         animation-timeline: view(); animation-range: contain 0% contain 100%; }
+
+.cam { transition: translate 1.4s ease-in-out, scale 1.4s ease-in-out; }   /* 外側：行き先へ */
+.dip { animation-duration: 1.4s; animation-timing-function: ease-in-out; } /* 内側：途中で引く */
+@keyframes dip-a { 50% { scale: .35 } }
+@keyframes dip-b { 50% { scale: .35 } }
+
+@container style(--idx: 1) { .cam { translate: -12vmax 8vmax; scale: 2.4 } .dip { animation-name: dip-a } }
+@container style(--idx: 2) { .cam { translate: 12vmax -12vmax; scale: 2.4 } .dip { animation-name: dip-b } }
+```
+
+動く見本: [examples/04-css-flyto.html](examples/04-css-flyto.html)。
+
+- 章0→1→2→3→2と進めて、Chromium 158で確かめた。倍率が、途中で約0.36まで下がり、また戻る。行き先に着くと止まる。逆向きでも動く。
+- 注意点:
+  - 章を飛ばして一気にスクロールすると、番号が2つ進むことがある。このとき `animation-name` が前と同じになる場合があり、「引く」山が再生されない（位置の移動だけは起こる）。**この動きは未確認**。
+  - 行き先は、各章の**絶対の位置**で書く（前の章からの差ではない）。
+  - 「視差を減らす」設定のときは、`@media (prefers-reduced-motion: no-preference)` の外に出して、動きなしで最終の構図だけ見せる。
+- 対応: スタイルクエリ（`@container style(--名前: 値)`）は、Chrome/Edge 111以降、Safari 18以降、Firefox 151以降。`animation-timeline` の対応（§8）と合わせて見ること。
+- Wikidotの `[[module CSS]]` で `@property` や `@container` が通るかは**未確認**。
 
 ## 7. 落とし穴
 
@@ -211,6 +247,7 @@ JavaScriptから判定するなら `CSS.supports("animation-timeline: view()")`�
 | --- | --- |
 | スクロール連動アニメーション（この文書） | Chrome/Edge 115以降、Safari 26以降（02のE） |
 | Firefox | 159で既定で有効になったとの報道あり。**自分では未確認**（02のE） |
+| スタイルクエリ（§6.1で使用） | Chrome/Edge 111以降、Safari 18以降、Firefox 151以降 |
 | スクロールトリガー（`timeline-trigger` など） | **別の仕様**。Chrome/Edge 146以降のみ（02のE） |
 
 「スクロールトリガー」は、スクロール位置をきっかけに**時間で再生する**もの。この文書の「スクロールに合わせて動く」とは別物なので、混同しない。
@@ -220,6 +257,7 @@ JavaScriptから判定するなら `CSS.supports("animation-timeline: view()")`�
 - 見本 `examples/03-animation-timeline.html` を、Chromium 158（Playwright、スマホ幅390×780）で確かめた。
   - 視差を減らさない設定: 読み進めバーが0→1に伸びる、カードの不透明度が0→1に変わる、ランプが章2の間だけ点く。
   - 視差を減らす設定: 動きは出ず、カードもバーもランプも静的な表示のまま。内容は全部読める。
+- `examples/04-css-flyto.html`（§6.1）も同じ条件で確かめた。章の切り替えごとに、移動と「引く」動きが時間で進む（倍率は約0.36まで下がって戻る）。
 - Safari、Firefox、実機のiPhone、本物のWikidotでは**未確認**。
 - Wikidotでは、CSSは `[[module CSS]]` で書く（03）。そこで `view-timeline` などが通るかは**未確認**。
 - `animation-duration: 1ms` が必要かどうかは**未確認**（`auto` でも動くことは見本で確認）。
