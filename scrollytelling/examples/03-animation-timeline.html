@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>animation-timeline のレシピ（最小例）</title>
+<style>
+/* ---- 基本形：どの環境でも読める（動きなし） ---- */
+body{margin:0;font:16px/1.8 system-ui,sans-serif;color:#222}
+.progress{position:fixed;top:0;left:0;z-index:10;width:100%;height:6px;background:#c33;transform-origin:0 50%;transform:scaleX(0)}
+.story{position:relative}
+.lamp{position:sticky;top:8px;z-index:5;width:max-content;margin:8px auto;padding:.3em 1em;border-radius:1em;background:#888;color:#fff;font-weight:700}
+.ch{min-height:100svh;padding:2rem 1.25rem;box-sizing:border-box;display:flex;align-items:center}
+.ch .card{max-width:30em;margin:0 auto;padding:1rem 1.25rem;background:#f3efe6;border-radius:.5rem}
+
+/* ---- 動き：対応環境で、視差を減らす設定がないときだけ ---- */
+@media (prefers-reduced-motion:no-preference){
+@supports ((animation-timeline:scroll()) and (animation-range:0% 100%)){
+
+  /* レシピA：読み進めバー（ページ全体のスクロール量） */
+  @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  .progress{animation:grow auto linear both; animation-timeline:scroll(root block)}
+
+  /* レシピB：カードが下から入ってくる間に、ふわっと出す（要素の見え具合） */
+  @keyframes fade-in{from{opacity:0;translate:0 2rem}to{opacity:1;translate:0 0}}
+  .card{animation:fade-in auto linear both; animation-timeline:view(); animation-range:entry 0% entry 100%}
+
+  /* レシピD：章ごとの時計を、章の外（ランプ）から使う */
+  .story{timeline-scope:--ch2}
+  .ch2{view-timeline:--ch2 block}
+  @keyframes lamp-on{0%{background:#888}50%{background:#d9a400}100%{background:#888}}
+  .lamp{animation:lamp-on auto linear both; animation-timeline:--ch2; animation-range:cover 0% cover 100%}
+}}
+</style>
+</head>
+<body>
+<div class="progress" aria-hidden="true"></div>
+<div class="story">
+  <div class="lamp">章2の間だけ点灯</div>
+  <section class="ch ch1"><div class="card"><h2>章1</h2><p>カードは画面に入る間にふわっと出る（レシピB）。</p></div></section>
+  <section class="ch ch2"><div class="card"><h2>章2</h2><p>この章が画面を通り過ぎる間、上のランプが点き、また消える（レシピD）。</p></div></section>
+  <section class="ch ch3"><div class="card"><h2>章3</h2><p>上端の赤いバーは、ページ全体のスクロール量に連動している（レシピA）。</p></div></section>
+</div>
+</body>
+</html>

@@ -1,0 +1,198 @@
+# animation-timeline の使い方
+
+`animation-timeline` は、CSSアニメーションの**時計を「時間」から「スクロール」に付け替える**ためのプロパティ。
+これ1つで、JavaScriptなしに「スクロールした分だけ動く」表現（01の③ scrub）が作れる。
+[03](03-wikidot-css-only.md) の最小例も、中でこれを使っている。この文書は、その中身だけを取り出して説明する。
+
+動く見本: [examples/03-animation-timeline.html](examples/03-animation-timeline.html)（ファイルをブラウザで開くだけ）
+
+## 1. 何をするプロパティか
+
+ふつうのCSSアニメーションは、`animation-duration`（例: 2秒）で進む。
+`animation-timeline` を指定すると、進み具合を**スクロール位置**が決める。上に戻せば逆再生になる。
+
+| | 普通のアニメーション | `animation-timeline` を付けたもの |
+| --- | --- | --- |
+| 進み方を決めるもの | 経過時間 | スクロール位置 |
+| 0% から 100% | 時間が過ぎると進む | スクロールすると進む |
+| `animation-duration` | 効く | **効かない**（`auto` にする） |
+| 戻すと | 戻らない（再生が終わる） | スクロールを戻せば逆に動く |
+
+`@keyframes` は今までと同じものを使える。変わるのは「何を時計にするか」だけ。
+
+## 2. 時計は2種類
+
+| 種類 | 書き方 | 進み方 | 向く用途 |
+| --- | --- | --- | --- |
+| スクロール進捗 | `scroll()` | あるスクロール枠の、上端から下端までの位置 | ページ全体の進み具合バー |
+| 表示進捗 | `view()` | ある要素が画面に入ってから出るまで | 要素が見える間だけ動かす |
+
+どちらも `animation-timeline` の値として書く。
+
+```css
+animation-timeline: scroll();        /* 最も近いスクロール枠の縦スクロール */
+animation-timeline: scroll(root);    /* ページ全体（html）のスクロール */
+animation-timeline: view();          /* この要素自身が画面を通る間 */
+animation-timeline: view(inline);    /* 横方向（横スクロールのとき） */
+```
+
+`scroll()` と `view()` は、**その要素自身のもの**を時計にする。
+別の要素を時計にしたいときは、次の「名前を付ける」を使う。
+
+## 3. 名前を付けて、別の要素から使う
+
+章の動きで、章とは別の要素（固定した舞台など）を動かしたいときがある。
+そのときは、時計に名前を付ける。名前は `--` で始める。
+
+```css
+.chapter { view-timeline: --ch block; }   /* この要素が通る間の時計に「--ch」と名前を付ける */
+.lamp    { animation-timeline: --ch; }    /* 別の要素が、その時計で動く */
+```
+
+ただし**名前は、付けた要素の子孫からしか見えない**。
+`.lamp` が `.chapter` の外にあるなら、2つを含む親で `timeline-scope` を宣言する。
+
+```css
+.story { timeline-scope: --ch; }          /* 共通の親で宣言 */
+```
+
+01の§7にある落とし穴は、これのこと。見本のレシピDで確かめている。
+
+## 4. animation-range：時計のどの部分を使うか
+
+`view()` の時計は、要素が画面を通り過ぎる間ずっと進む。その**一部だけ**を使うのが `animation-range`。
+
+```
+        ┌──────────── 画面（スクロール枠）────────────┐
+ 下から  │                                             │  上へ
+ 入る →  entry ──→ ████ contain ████ ──→ exit  → 出る
+        └─────────────────────────────────────────────┘
+```
+
+| 名前 | 時計が動く間 |
+| --- | --- |
+| `entry` | 要素が画面に入り始めてから、全部入りきるまで |
+| `exit` | 要素が画面から出始めてから、完全に出るまで |
+| `contain` | 要素が画面の中に収まっている間（要素が画面より大きければ、画面を覆っている間） |
+| `cover` | 要素が少しでも見え始めてから、完全に消えるまで（**既定**） |
+| `entry-crossing` / `exit-crossing` | 要素の端が、画面の端を横切る間（通常は使わなくてよい） |
+
+名前の後ろに%を付けて、さらに絞れる。
+
+```css
+animation-range: entry 0% entry 100%;     /* 入ってくる間だけ */
+animation-range: contain 0% contain 100%; /* 収まっている間だけ */
+animation-range: cover 0% cover 100%;     /* 見えている間ずっと（既定と同じ） */
+animation-range: entry 25% cover 50%;     /* entryの25%から、coverの50%まで */
+```
+
+迷ったら、まず `cover`（既定）で動かし、動きが早すぎる・遅すぎるときに範囲を絞る。
+
+## 5. コピーして使えるレシピ
+
+いずれも、[examples/03-animation-timeline.html](examples/03-animation-timeline.html) に入っていて、Chromiumで確かめた（§8）。
+
+### A. 読み進めバー（ページ全体の進み具合）
+
+```css
+@keyframes grow { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+.progress {
+  position: fixed; top: 0; left: 0; width: 100%; height: 6px;
+  transform-origin: 0 50%;
+  animation: grow auto linear both;
+  animation-timeline: scroll(root block);
+}
+```
+
+`animation-timeline` は `animation`（まとめ書き）の**後ろ**に書く。前に書くと、まとめ書きが上書きして効かない。
+
+### B. 章のカードが、入ってくる間にふわっと出る
+
+```css
+@keyframes fade-in { from { opacity: 0; translate: 0 2rem } to { opacity: 1; translate: 0 0 } }
+.card {
+  animation: fade-in auto linear both;
+  animation-timeline: view();
+  animation-range: entry 0% entry 100%;
+}
+```
+
+`both` を付けると、範囲の外でも最初と最後の状態が保たれる（出た後に消えない）。
+
+### C. 固定した舞台を、物語全体で動かす
+
+[03](03-wikidot-css-only.md) の最小例の形。章を全部入れた外枠に時計を付け、`sticky` の舞台がそれで動く。
+
+```css
+.story { view-timeline: --story block; }
+.stage { position: sticky; top: 0; height: 100svh; }
+.world {
+  animation: cam 1ms linear both;
+  animation-timeline: --story;
+  animation-range: contain 0% contain 100%;
+}
+```
+
+章 i（N章中）の位置は、進捗 i/(N−1)。keyframesの割合は、03の対応表に従う。
+
+### D. 章の外にある要素を、その章の間だけ動かす
+
+```css
+.story { timeline-scope: --ch2; }          /* 共通の親で宣言 */
+.ch2   { view-timeline: --ch2 block; }     /* 章2が通る間の時計 */
+.lamp  {
+  animation: lamp-on auto linear both;
+  animation-timeline: --ch2;
+  animation-range: cover 0% cover 100%;
+}
+```
+
+見本では、章2が画面を通る間だけランプが点き、また消える。
+
+## 6. 落とし穴
+
+| 症状 | 原因・対処 |
+| --- | --- |
+| 動かない | `animation-timeline` を `animation` より前に書いた。後ろに書く |
+| 名前の時計が使えない | 名前は付けた要素の子孫にしか見えない。共通の親に `timeline-scope` |
+| 時間の指定が無視される | 仕様どおり。`animation-duration` と `animation-delay` は効かない。`auto` か、`1ms`（03の慣例） |
+| 古いブラウザで崩れる | `@supports` で囲み、非対応なら静的な表示に落とす（下） |
+| 動きが苦手な人に出てしまう | `@media (prefers-reduced-motion: no-preference)` で囲む |
+| カクつく | `transform` と `opacity` だけを動かす。`top`・`width` は避ける |
+| 文字が最初から隠れる | 動きの指定は `@supports` の中だけに書く。外で隠さない |
+
+安全な囲み方（見本もこの形）:
+
+```css
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+    /* ここに、スクロール連動の指定だけを書く */
+  }
+}
+```
+
+JavaScriptから判定するなら `CSS.supports("animation-timeline: view()")`（04の§4）。
+
+## 7. 対応状況と、似て非なるもの
+
+| 項目 | 状況 |
+| --- | --- |
+| スクロール連動アニメーション（この文書） | Chrome/Edge 115以降、Safari 26以降（02のE） |
+| Firefox | 159で既定で有効になったとの報道あり。**自分では未確認**（02のE） |
+| スクロールトリガー（`timeline-trigger` など） | **別の仕様**。Chrome/Edge 146以降のみ（02のE） |
+
+「スクロールトリガー」は、スクロール位置をきっかけに**時間で再生する**もの。この文書の「スクロールに合わせて動く」とは別物なので、混同しない。
+
+## 8. 確かめた範囲
+
+- 見本 `examples/03-animation-timeline.html` を、Chromium 158（Playwright、スマホ幅390×780）で確かめた。
+  - 視差を減らさない設定: 読み進めバーが0→1に伸びる、カードの不透明度が0→1に変わる、ランプが章2の間だけ点く。
+  - 視差を減らす設定: 動きは出ず、カードもバーもランプも静的な表示のまま。内容は全部読める。
+- Safari、Firefox、実機のiPhone、本物のWikidotでは**未確認**。
+- Wikidotでは、CSSは `[[module CSS]]` で書く（03）。そこで `view-timeline` などが通るかは**未確認**。
+- `animation-duration: 1ms` が必要かどうかは**未確認**（`auto` でも動くことは見本で確認）。
+
+## 参考
+
+[02-references.md](02-references.md) のD（スクロール連動アニメーションの資料）とE（対応状況）を参照。
+MDNの `animation-timeline`、`animation-range` のページが、仕様の書き方の確認に向く。
