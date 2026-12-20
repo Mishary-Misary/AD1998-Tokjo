@@ -7,6 +7,7 @@ SCP財団Wiki日本語版の二次創作「1998年」カノン、とくに Tokjo
 | フォルダ | 内容 | 公開ページ |
 | --- | --- | --- |
 | [tokyo-incident-map/](tokyo-incident-map/) | 東京事変の災害拡散を、スクロール地図で表現する | `/tokyo-incident-map/` |
+| [scrollytelling/](scrollytelling/) | スクロールテリングの資料室（ノウハウ、参考資料集、Wikidot・CSS編、HTML編、最小例） | なし（GitHub上で読む） |
 
 公開ページの一覧は、ルートの `index.html` に載せる。
 
@@ -16,7 +17,7 @@ SCP財団Wiki日本語版の二次創作「1998年」カノン、とくに Tokjo
 - 作品の設定資料（時系列、根拠、未決定の点）は、そのフォルダ内に置く。
 - ページが外部ファイルを読むときは相対パスにする。GitHub Pages では `/AD1998-Tokjo/` 以下で配信されるため、`/` から始まるパスは使わない。
 - 新しい作品を足したら、この表とルートの `index.html` に1行足す。
-- `scrollytelling/` は旧URL用の転送ページ。
+- `scrollytelling/` は、資料室（[README](scrollytelling/README.md)）。フォルダ直下の `index.html` は、旧URL（`/scrollytelling/`）から地図へ飛ばす転送ページなので、消さない。
 
 ## 公開（GitHub Pages）
 

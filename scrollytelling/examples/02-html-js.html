@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>最小のスクロールテリング（HTML + JavaScript、ライブラリなし）</title>
+<style>
+  :root { --bg: #0b0f14; --ink: #e4eaf0; --accent: #e0a030; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: sans-serif; }
+
+  /* 舞台：画面に貼り付く。動きは JS が変数を書き換え、CSS の transition が補間する */
+  .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; z-index: 0; }
+  .world {
+    position: absolute; left: 50%; top: 50%; width: 140%; aspect-ratio: 1; margin: -70% 0 0 -70%;
+    background:
+      repeating-linear-gradient(0deg, rgba(120,150,180,.18) 0 1px, transparent 1px 8%),
+      repeating-linear-gradient(90deg, rgba(120,150,180,.18) 0 1px, transparent 1px 8%);
+    translate: calc(var(--x, 0) * 1%) calc(var(--y, 0) * 1%);
+    scale: var(--zoom, 1);
+    transition: translate 1.1s cubic-bezier(.55, 0, .2, 1), scale 1.1s cubic-bezier(.55, 0, .2, 1);
+  }
+  .dot {
+    position: absolute; left: 50%; top: 50%; width: 5%; aspect-ratio: 1; margin: -2.5% 0 0 -2.5%;
+    border-radius: 50%; background: var(--c, var(--accent)); box-shadow: 0 0 0 .6em rgba(224,160,48,.25);
+    scale: calc(1 / var(--zoom, 1));
+    transition: scale 1.1s cubic-bezier(.55, 0, .2, 1), background 1.1s;
+  }
+  .hud { position: absolute; left: 12px; top: 12px; font-weight: 600; }
+  .bar { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--accent);
+         transform: scaleX(var(--p, 0)); transform-origin: left; }
+
+  /* 文章：舞台に重ねる。章ごとに画面1枚ぶんの高さ */
+  .story { position: relative; margin-top: -100vh; margin-top: -100svh; z-index: 2; pointer-events: none; }
+  .step { height: 100vh; height: 100svh; display: flex; align-items: flex-end; }
+  .card { width: calc(100% - 32px); max-width: 30rem; margin: 0 auto 16px; padding: 14px 16px; line-height: 1.8;
+          background: rgba(18,25,34,.92); border: 1px solid #2a3542; border-radius: 10px;
+          pointer-events: auto; opacity: .45; transition: opacity .4s; }
+  .step.is-active .card { opacity: 1; }
+
+  /* 視差を減らす設定：動かさず、切り替えだけ行う */
+  @media (prefers-reduced-motion: reduce) {
+    .world, .dot, .card { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="stage" role="img" aria-label="地図の模式図。章に合わせて拡大・移動する">
+    <div class="world"><div class="dot"></div></div>
+    <div class="bar"></div>
+    <div class="hud" id="hud">00:00　発生</div>
+  </div>
+
+  <main class="story" id="story">
+    <section class="step" data-x="0" data-y="0" data-zoom="1" data-color="#e0a030" data-hud="00:00　発生">
+      <div class="card"><strong>章0</strong> 舞台は画面に貼り付いたまま。章が画面の中央を越えると、JavaScript が状態を切り替える。</div>
+    </section>
+    <section class="step" data-x="-12" data-y="6" data-zoom="2" data-color="#e05a30" data-hud="00:30　拡大">
+      <div class="card"><strong>章1</strong> 切り替わった瞬間に、CSS の transition が時間をかけて補間する（スクロール量には比例しない）。</div>
+    </section>
+    <section class="step" data-x="14" data-y="-9" data-zoom="3" data-color="#c040a0" data-hud="01:10　最盛">
+      <div class="card"><strong>章2</strong> 地図ライブラリの flyTo や、ビデオの再生も、ここで呼べる。</div>
+    </section>
+    <section class="step" data-x="0" data-y="0" data-zoom="1" data-color="#e0a030" data-hud="02:00　終息">
+      <div class="card"><strong>章3</strong> JavaScript が無くても、文章は読める（舞台は初期状態のまま）。</div>
+    </section>
+  </main>
+
+<script>
+(() => {
+  const stage = document.querySelector(".stage");
+  const steps = [...document.querySelectorAll(".step")];
+  const hud = document.getElementById("hud");
+
+  // 1) 章の切り替え：IntersectionObserver
+  //    rootMargin で画面の中央に細い線を作り、その線に触れた章を「今の章」とする。
+  const activate = (step) => {
+    steps.forEach((s) => s.classList.toggle("is-active", s === step));
+    const d = step.dataset;
+    stage.style.setProperty("--x", d.x);
+    stage.style.setProperty("--y", d.y);
+    stage.style.setProperty("--zoom", d.zoom);
+    stage.style.setProperty("--c", d.color);
+    hud.textContent = d.hud;
+  };
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => { if (e.isIntersecting) activate(e.target); });
+  }, { rootMargin: "-50% 0px -50% 0px", threshold: 0 });
+  steps.forEach((s) => io.observe(s));
+  activate(steps[0]);
+
+  // 2) 連続量が欲しいとき（進行バー）：scroll を rAF で間引いて変数に書く
+  let queued = false;
+  const update = () => {
+    queued = false;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    stage.style.setProperty("--p", max > 0 ? Math.min(1, scrollY / max) : 0);
+  };
+  addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
+  update();
+})();
+</script>
+</body>
+</html>

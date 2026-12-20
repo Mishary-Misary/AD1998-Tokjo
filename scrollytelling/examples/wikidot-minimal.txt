@@ -1,0 +1,111 @@
+[[module CSS]]
+/* ===== 最小のスクロール連動（Wikidot / CSSのみ）=====
+   章は4つ。進行度 0, 1/3, 2/3, 1 で各章に止まる。
+   アンド記号（アンパサンド）と、強制指定の important は書かない。 */
+
+/* --- 基本形（未対応ブラウザや「視差を減らす」設定ではこのまま）--- */
+.mini-story{position:relative; background:#0b0f14; color:#e4eaf0}
+.mini-stage{position:relative; height:60vh; overflow:hidden; background:#0b0f14}
+.mini-world{position:absolute; left:50%; top:50%; width:140%; aspect-ratio:1; margin:-70% 0 0 -70%;
+  background:
+    repeating-linear-gradient(0deg, rgba(120,150,180,.18) 0 1px, transparent 1px 8%),
+    repeating-linear-gradient(90deg, rgba(120,150,180,.18) 0 1px, transparent 1px 8%)}
+.mini-dot{position:absolute; left:50%; top:50%; width:5%; aspect-ratio:1; margin:-2.5% 0 0 -2.5%;
+  border-radius:50%; background:#e0a030; box-shadow:0 0 0 .6em rgba(224,160,48,.25)}
+.mini-hud{position:absolute; left:12px; top:10px; font:600 15px/1.4 sans-serif}
+.mini-h{display:none}
+.mini-h:first-child{display:block}
+.mini-bar{position:absolute; left:0; top:0; height:3px; width:100%; background:#e0a030; scale:0 1; transform-origin:left}
+.mini-ch{padding:16px}
+.mini-card{max-width:30rem; margin:0 auto; padding:14px 16px; background:rgba(18,25,34,.92); border:1px solid #2a3542; border-radius:10px; line-height:1.8}
+
+/* --- 動かす部分（対応環境かつ、動きを減らさない設定のとき）--- */
+@media (prefers-reduced-motion:no-preference){
+@supports (animation-timeline:view()){
+  .mini-story{view-timeline:--mini block}
+  .mini-stage{position:sticky; top:0; height:100vh; height:100svh; z-index:0}
+  .mini-stage+.mini-ch{margin-top:-100vh; margin-top:-100svh}
+  .mini-ch{position:relative; height:100vh; height:100svh; padding:0; z-index:2; pointer-events:none;
+    display:flex; align-items:flex-end}
+  .mini-card{width:calc(100% - 32px); margin:0 auto 16px; pointer-events:auto}
+  .mini-h{display:block; opacity:0}
+
+  .mini-world, .mini-dot, .mini-h, .mini-bar{
+    animation-duration:1ms; animation-timing-function:linear; animation-fill-mode:both;
+    animation-timeline:--mini; animation-range:contain 0% contain 100%}
+  .mini-world{animation-name:mini-cam}
+  .mini-dot{animation-name:mini-dot}
+  .mini-bar{animation-name:mini-bar}
+  .mini-h0{animation-name:mini-h0}
+  .mini-h1{animation-name:mini-h1}
+  .mini-h2{animation-name:mini-h2}
+  .mini-h3{animation-name:mini-h3}
+
+  /* カメラ：各章の前後6%は止まり、その間は ease-in-out で動く */
+  @keyframes mini-cam{
+    0%     {translate:0 0;       scale:1; animation-timing-function:cubic-bezier(.55,0,.2,1)}
+    6%     {translate:0 0;       scale:1; animation-timing-function:cubic-bezier(.55,0,.2,1)}
+    27.33% {translate:-12% 6%;   scale:2; animation-timing-function:cubic-bezier(.55,0,.2,1)}
+    39.33% {translate:-12% 6%;   scale:2; animation-timing-function:cubic-bezier(.55,0,.2,1)}
+    60.67% {translate:14% -9%;   scale:3; animation-timing-function:cubic-bezier(.55,0,.2,1)}
+    72.67% {translate:14% -9%;   scale:3; animation-timing-function:cubic-bezier(.55,0,.2,1)}
+    94%    {translate:0 0;       scale:1}
+    100%   {translate:0 0;       scale:1}}
+  /* 点は拡大の逆数で縮め、見かけの大きさを保つ */
+  @keyframes mini-dot{
+    0%,6%         {scale:1;   background:#e0a030; animation-timing-function:cubic-bezier(.55,0,.2,1)}
+    27.33%,39.33% {scale:.5;  background:#e05a30; animation-timing-function:cubic-bezier(.55,0,.2,1)}
+    60.67%,72.67% {scale:.34; background:#c040a0; animation-timing-function:cubic-bezier(.55,0,.2,1)}
+    94%,100%      {scale:1;   background:#e0a030}}
+  @keyframes mini-bar{from{scale:0 1} to{scale:1 1}}
+  /* 表示する見出しを章ごとに切り替える（境界は章と章の中間）*/
+  @keyframes mini-h0{0%,16.5%{opacity:1} 16.7%,100%{opacity:0}}
+  @keyframes mini-h1{0%,16.5%{opacity:0} 16.7%,49.8%{opacity:1} 50%,100%{opacity:0}}
+  @keyframes mini-h2{0%,49.8%{opacity:0} 50%,83.2%{opacity:1} 83.4%,100%{opacity:0}}
+  @keyframes mini-h3{0%,83.2%{opacity:0} 83.4%,100%{opacity:1}}
+}}
+[[/module]]
+[[div class="mini-story"]]
+[[div class="mini-stage"]]
+[[div class="mini-world"]]
+[[div class="mini-dot"]]
+[[/div]]
+[[/div]]
+[[div class="mini-bar"]]
+[[/div]]
+[[div class="mini-hud"]]
+[[div class="mini-h mini-h0"]]
+00:00　発生
+[[/div]]
+[[div class="mini-h mini-h1"]]
+00:30　拡大
+[[/div]]
+[[div class="mini-h mini-h2"]]
+01:10　最盛
+[[/div]]
+[[div class="mini-h mini-h3"]]
+02:00　終息
+[[/div]]
+[[/div]]
+[[/div]]
+[[div class="mini-ch"]]
+[[div class="mini-card"]]
+**章0** 画面にじっと貼り付いた舞台。スクロールすると、下から文章が上がってくる。
+[[/div]]
+[[/div]]
+[[div class="mini-ch"]]
+[[div class="mini-card"]]
+**章1** カメラが寄り、点の色が変わる。進行度は CSS が自動で計算している。
+[[/div]]
+[[/div]]
+[[div class="mini-ch"]]
+[[div class="mini-card"]]
+**章2** さらに寄って、別の場所へ。章の前後では止まり、間だけ動く。
+[[/div]]
+[[/div]]
+[[div class="mini-ch"]]
+[[div class="mini-card"]]
+**章3** 引いて、元の位置へ。戻るスクロールでも同じ道筋をたどる。
+[[/div]]
+[[/div]]
+[[/div]]
