@@ -1,0 +1,3 @@
+-r requirements.txt
+pmtiles>=3.4
+mapbox-vector-tile>=2.0

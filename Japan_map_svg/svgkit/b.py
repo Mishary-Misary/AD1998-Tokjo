@@ -1,0 +1,411 @@
+#!/usr/bin/env python3
+"""手法B：国土地理院最適化ベクトルタイル（PMTiles）から中間形式を作る。手元のPCで実行する。
+
+  python3 b.py probe                    # 東京駅付近のタイル1枚を調べる（層・属性の値の一覧）。最初に1回、やってみる
+  python3 b.py fetch                    # 全部の帯を取得して data/b/ に書く（中断しても、取得済みのタイルは再利用）
+  python3 b.py fetch --bands 10:2.6     # 帯を絞る（"ズーム:半径（度）"。例は、ズーム10で東京駅から2.6度まで）
+  python3 b.py merge                    # 取得済みの帯を data/b/ に合わせ直す（fetch の最後に自動でやる）
+
+  --file 手元の.pmtiles                  # ネットから取らず、ダウンロード済みのファイルを使う
+  --url  https://…/optimal_bvmap-v1.pmtiles   # 既定は国土地理院の公開URL
+
+帯（band）：東京駅からの距離で、取るズームを変える。中心ほど高いズーム（細かい）、外ほど低いズーム。
+既定は BANDS を参照。タイル数の目安は合計で約2,500枚。国土地理院の試験公開データなので、間隔をあけて取る（--delay）。
+
+使うレイヤー（map-style.js と同じ）
+  AdmArea 陸 / Cstline 海岸線 / AdmBdry 行政界（vt_code 1211=都道府県界、1212=市区町村界）
+  RdCL 道路中心線（vt_rdctg で等級）/ RailCL 鉄道（vt_rtcode が JR か、vt_railstate が地下・トンネルか）
+
+依存： pip install -r requirements-b.txt   （shapely numpy pmtiles mapbox-vector-tile）
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import hashlib
+import math
+import sys
+import time
+import urllib.request
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import mapbox_vector_tile  # noqa: E402
+import numpy as np  # noqa: E402
+import shapely  # noqa: E402
+from pmtiles.tile import Compression, Entry, deserialize_header, find_tile, read_varint, zxy_to_tileid  # noqa: E402
+from shapely.geometry import Polygon, box, shape  # noqa: E402
+from shapely.ops import linemerge, unary_union  # noqa: E402
+
+from config import CENTER  # noqa: E402
+from lib import geo  # noqa: E402
+from lib.dataset import NAMES, _load, save_features  # noqa: E402
+
+DEFAULT_URL = "https://cyberjapandata.gsi.go.jp/xyz/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles"
+FRAME = (122.0, 24.0, 154.5, 46.0)                     # 取る範囲の外枠（西,南,東,北）。日本の窓と同じ
+RAW = HERE / "data" / "raw" / "b"
+OUT = HERE / "data" / "b"
+
+# (ズーム, 東京駅からの外側の半径[度]。0 は「残り全部（外枠まで）」, 取る道路の最大等級, 市区町村界を取るか)
+BANDS = [
+    (14, 0.35, 3, True),     # 約39km。23区・川崎・横浜北部
+    (12, 1.0, 2, True),      # 約110km
+    (10, 2.6, 2, True),      # 約290km。関東全域
+    (8, 5.0, 2, False),
+    (6, 0.0, 1, False),      # 残り（日本全体）
+]
+
+# 属性 → 等級（ここを直せば、載せるものが変わる。probe で値を確かめてから）
+ROAD_CLS = {"高速自動車国道等": 1, "国道": 2, "主要道路": 2, "都道府県道": 3, "市区町村道等": 4}
+PREF_CODE, MUNI_CODE = 1211, 1212
+UNDERGROUND = ("トンネル", "地下")
+
+
+def classify_rail(p):
+    return 1 if p.get("vt_rtcode") == "JR" and p.get("vt_railstate") not in UNDERGROUND else 2
+
+
+def classify_road(p):
+    return ROAD_CLS.get(p.get("vt_rdctg"))
+
+
+# ---- PMTiles の読み込み（ヘッダ・ディレクトリをキャッシュして、タイル1枚=1リクエストに近づける）-------------
+def http_source(url):
+    def get(offset, length):
+        last = None
+        for k in range(4):
+            try:
+                req = urllib.request.Request(url, headers={"Range": f"bytes={offset}-{offset + length - 1}",
+                                                           "User-Agent": "AD1998-Tokjo-svgkit"})
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    data = r.read()
+                    if r.status == 200 and len(data) > length:      # Range を無視されたとき
+                        data = data[offset:offset + length]
+                    return data
+            except Exception as e:  # noqa: BLE001
+                last = e
+                time.sleep(1.5 * (k + 1))
+        raise RuntimeError(f"取得に失敗: {url} {offset}+{length}: {last}")
+    return get
+
+
+def file_source(path):
+    f = open(path, "rb")
+
+    def get(offset, length):
+        f.seek(offset)
+        return f.read(length)
+    return get
+
+
+class PMReader:
+    def __init__(self, get_bytes):
+        self.get_bytes = get_bytes
+        self.h = deserialize_header(get_bytes(0, 127))
+        self._dirs = {}
+
+    def _dir(self, offset, length):
+        key = (offset, length)
+        if key not in self._dirs:
+            buf = self.get_bytes(offset, length)
+            if self.h["internal_compression"] == Compression.GZIP:
+                buf = gzip.decompress(buf)
+            elif self.h["internal_compression"] != Compression.NONE:
+                raise RuntimeError(f"未対応の内部圧縮: {self.h['internal_compression']}")
+            import io
+            b = io.BytesIO(buf)
+            n = read_varint(b)
+            ents, last = [], 0
+            for _ in range(n):
+                last += read_varint(b)
+                ents.append(Entry(last, 0, 0, 0))
+            for e in ents:
+                e.run_length = read_varint(b)
+            for e in ents:
+                e.length = read_varint(b)
+            for i, e in enumerate(ents):
+                t = read_varint(b)
+                e.offset = ents[i - 1].offset + ents[i - 1].length if (i > 0 and t == 0) else t - 1
+            self._dirs[key] = ents
+        return self._dirs[key]
+
+    def metadata(self):
+        import json
+        raw = self.get_bytes(self.h["metadata_offset"], self.h["metadata_length"])
+        if self.h["internal_compression"] == Compression.GZIP:
+            raw = gzip.decompress(raw)
+        return json.loads(raw)
+
+    def tile(self, z, x, y):
+        """タイル1枚（展開済みの MVT のバイト列）。無ければ None"""
+        tid = zxy_to_tileid(z, x, y)
+        off, length = self.h["root_offset"], self.h["root_length"]
+        for _ in range(4):
+            res = find_tile(self._dir(off, length), tid)
+            if not res:
+                return None
+            if res.run_length == 0:
+                off, length = self.h["leaf_directory_offset"] + res.offset, res.length
+                continue
+            data = self.get_bytes(self.h["tile_data_offset"] + res.offset, res.length)
+            tc = self.h["tile_compression"]
+            if tc == Compression.GZIP:
+                return gzip.decompress(data)
+            if tc == Compression.NONE:
+                return data
+            raise RuntimeError(f"未対応のタイル圧縮: {tc}")
+        return None
+
+
+# ---- タイルの座標・復号 -------------------------------------------------------------------------
+def lon_to_tx(lon, z):
+    return int(math.floor((lon + 180.0) / 360.0 * (1 << z)))
+
+
+def lat_to_ty(lat, z):
+    r = math.radians(lat)
+    return int(math.floor((1.0 - math.asinh(math.tan(r)) / math.pi) / 2.0 * (1 << z)))
+
+
+def tile_bounds(z, x, y):
+    n = 1 << z
+    w, e = x / n * 360 - 180, (x + 1) / n * 360 - 180
+    nn = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / n))))
+    ss = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + 1) / n))))
+    return w, ss, e, nn
+
+
+def decode_tile(data, z, x, y):
+    """MVT → {層名: [(shapely 経度緯度の図形, 属性), …]}"""
+    out = {}
+    n = 1 << z
+    dec = mapbox_vector_tile.decode(data, default_options={"y_coord_down": True})
+    for name, layer in dec.items():
+        ext = layer.get("extent", 4096)
+
+        def tr(arr, ext=ext):
+            lon = (x + arr[:, 0] / ext) / n * 360.0 - 180.0
+            lat = np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * (y + arr[:, 1] / ext) / n))))
+            return np.column_stack([lon, lat])
+
+        items = []
+        for f in layer["features"]:
+            g = shape(f["geometry"])
+            if g.is_empty:
+                continue
+            g = shapely.transform(g, tr)
+            if not g.is_valid:
+                g = shapely.make_valid(g)
+            items.append((g, f.get("properties") or {}))
+        out[name] = items
+    return out
+
+
+# ---- 帯 -------------------------------------------------------------------------------------------
+def disk(r, n=120):
+    cx, cy = CENTER
+    pts = [(cx + r * math.cos(2 * math.pi * k / n) / geo.COS, cy + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    return Polygon(pts)
+
+
+def band_regions(bands):
+    frame = box(*FRAME)
+    out, prev = [], None
+    for z, r, rmax, muni in bands:
+        region = frame if r == 0 else disk(r).intersection(frame)
+        if prev is not None:
+            region = region.difference(prev)
+        out.append(region)
+        prev = disk(r).intersection(frame) if r else frame
+    return out
+
+
+def tiles_for(region, z):
+    w, s, e, n = region.bounds
+    x0, x1 = lon_to_tx(w, z), lon_to_tx(e, z)
+    y0, y1 = lat_to_ty(n, z), lat_to_ty(s, z)
+    for x in range(x0, x1 + 1):
+        for y in range(y0, y1 + 1):
+            if box(*tile_bounds(z, x, y)).intersects(region):
+                yield x, y
+
+
+def parse_bands(spec):
+    out = []
+    default = {b[0]: b for b in BANDS}
+    for tok in spec.split(","):
+        z, r = tok.split(":")
+        z, r = int(z), float(r)
+        base = default.get(z, (z, r, 2, False))
+        out.append((z, r, base[2], base[3]))
+    return out
+
+
+def open_reader(a):
+    if a.file:
+        return PMReader(file_source(a.file)), str(Path(a.file).resolve())
+    return PMReader(http_source(a.url)), a.url
+
+
+# ---- probe ----------------------------------------------------------------------------------------
+def cmd_probe(a):
+    rd, src = open_reader(a)
+    h = rd.h
+    print(f"ソース: {src}")
+    print(f"ズーム {h['min_zoom']}〜{h['max_zoom']}、範囲 経度{h['min_lon_e7'] / 1e7:.2f}〜{h['max_lon_e7'] / 1e7:.2f} "
+          f"緯度{h['min_lat_e7'] / 1e7:.2f}〜{h['max_lat_e7'] / 1e7:.2f}、タイル圧縮 {h['tile_compression'].name}")
+    try:
+        layers = rd.metadata().get("vector_layers", [])
+        print("メタデータの層:", ", ".join(f"{l['id']}(z{l.get('minzoom', '?')}-{l.get('maxzoom', '?')})" for l in layers))
+    except Exception as e:  # noqa: BLE001
+        print("(メタデータは読めず:", e, ")")
+    lon, lat = a.lon, a.lat
+    for z in a.zooms:
+        x, y = lon_to_tx(lon, z), lat_to_ty(lat, z)
+        data = rd.tile(z, x, y)
+        print(f"\n== z{z}/{x}/{y}  ({lon}, {lat}) を含むタイル")
+        if data is None:
+            print("   タイルなし")
+            continue
+        dec = decode_tile(data, z, x, y)
+        for name, items in dec.items():
+            gt = Counter(g.geom_type for g, _ in items)
+            print(f" {name}: {len(items)}件  {dict(gt)}")
+            keys = Counter(k for _, p in items for k in p)
+            for k in sorted(keys):
+                if k.startswith("vt_") and k in ("vt_code", "vt_rdctg", "vt_rtcode", "vt_railstate", "vt_lvorder", "vt_rdclass"):
+                    vals = Counter(str(p.get(k)) for _, p in items if k in p)
+                    print(f"    {k}: " + ", ".join(f"{v}×{c}" for v, c in vals.most_common(12)))
+            if keys:
+                print(f"    属性キー: {', '.join(sorted(keys))}")
+
+
+# ---- fetch ----------------------------------------------------------------------------------------
+def dissolve_lines(geoms):
+    geoms = [g for g in geoms if not g.is_empty]
+    if not geoms:
+        return None
+    u = unary_union(geoms)
+    return linemerge(u) if u.geom_type in ("MultiLineString",) else u
+
+
+def cmd_fetch(a):
+    rd, src = open_reader(a)
+    bands = parse_bands(a.bands) if a.bands else BANDS
+    regions = band_regions(bands)
+    cache = None if a.no_cache else RAW / ("tiles-" + hashlib.md5(src.encode("utf-8")).hexdigest()[:8])
+    if cache:
+        cache.mkdir(parents=True, exist_ok=True)
+    h = rd.h
+    total = 0
+    for (z, r, road_max, want_muni), region in zip(bands, regions):
+        if z > h["max_zoom"] or z < h["min_zoom"]:
+            print(f"z{z}: このファイルのズーム範囲（{h['min_zoom']}〜{h['max_zoom']}）の外。飛ばす")
+            continue
+        tiles = list(tiles_for(region, z))
+        print(f"\n帯 z{z}（東京駅から{r if r else '残り全部'}度）: タイル {len(tiles)}枚", flush=True)
+        if a.max_tiles and len(tiles) > a.max_tiles:
+            sys.exit(f"{len(tiles)}枚は --max-tiles {a.max_tiles} を超える。帯を絞るか上限を上げてください。")
+        acc = {"land": [], "coast": [], "pref_border": [], "muni_border": [], "rail": {}, "road": {}}
+        t0, fetched = time.time(), 0
+        for i, (x, y) in enumerate(tiles, 1):
+            data = None
+            cpath = cache / f"{z}-{x}-{y}.mvt" if cache else None
+            if cpath is not None and cpath.exists():
+                data = cpath.read_bytes() or None
+            else:
+                data = rd.tile(z, x, y)
+                fetched += 1
+                if cpath is not None:
+                    cpath.write_bytes(data or b"")
+                if not a.file:
+                    time.sleep(a.delay)
+            if i % 100 == 0 or i == len(tiles):
+                print(f"  {i}/{len(tiles)}（{time.time() - t0:.0f}秒、新規取得 {fetched}）", flush=True)
+            if not data:
+                continue
+            tb = box(*tile_bounds(z, x, y))
+            inside = region.contains(tb)
+            clip = (lambda g: g) if inside else (lambda g: g.intersection(region))
+            # 線はタイルの縁で切る。タイルの縁のはみ出し（buffer）は、タイルごとに量子化がずれて二重線になるため
+            lclip = (lambda g: g.intersection(tb)) if inside else (lambda g: g.intersection(region.intersection(tb)))
+            for name, items in decode_tile(data, z, x, y).items():
+                for g, p in items:
+                    if name == "AdmArea":
+                        acc["land"].append(clip(g))
+                    elif name == "Cstline":
+                        acc["coast"].append(lclip(g))
+                    elif name == "AdmBdry":
+                        code = p.get("vt_code")
+                        if code == PREF_CODE:
+                            acc["pref_border"].append(lclip(g))
+                        elif code == MUNI_CODE and want_muni:
+                            acc["muni_border"].append(lclip(g))
+                    elif name == "RailCL":
+                        acc["rail"].setdefault(classify_rail(p), []).append(lclip(g))
+                    elif name == "RdCL":
+                        c = classify_road(p)
+                        if c is not None and c <= road_max:
+                            acc["road"].setdefault(c, []).append(lclip(g))
+        d = RAW / "bands" / f"z{z}"
+        print("  図形をまとめる…", flush=True)
+        land = [g for g in acc["land"] if not g.is_empty]
+        save_features(d / "land.geojson", [(unary_union(land), {})] if land else [])
+        for nm in ("coast", "pref_border", "muni_border"):
+            g = dissolve_lines(acc[nm])
+            save_features(d / f"{nm}.geojson", [(g, {})] if g is not None else [])
+        for nm in ("rail", "road"):
+            items = []
+            for cls, gs in sorted(acc[nm].items()):
+                g = dissolve_lines(gs)
+                if g is not None:
+                    items.append((g, {"cls": cls}))
+            save_features(d / f"{nm}.geojson", items)
+        total += len(tiles)
+        print(f"  帯 z{z} を {d} に保存")
+    cmd_merge(a)
+
+
+def cmd_merge(a):
+    """data/raw/b/bands/z*/ の全部の帯を、data/b/ の中間形式にまとめる"""
+    bands = sorted((RAW / "bands").glob("z*"), key=lambda p: -int(p.name[1:]))
+    if not bands:
+        sys.exit("取得済みの帯がありません。先に python3 b.py fetch を実行してください。")
+    OUT.mkdir(parents=True, exist_ok=True)
+    for nm in NAMES:
+        items = []
+        for b in bands:
+            got = _load(b / f"{nm}.geojson")
+            if got:
+                items += got
+        # 空のファイルも書く（「この層は無い」でなく「取れなかった」をはっきりさせる）
+        n = save_features(OUT / f"{nm}.geojson", items)
+        print(f"  {nm}: {n}件")
+    print(f"中間形式を {OUT} に書きました（帯: {', '.join(b.name for b in bands)}）。次は python3 build.py --source b")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["probe", "fetch", "merge"])
+    ap.add_argument("--url", default=DEFAULT_URL)
+    ap.add_argument("--file", help="ダウンロード済みの .pmtiles（指定するとネットに出ない）")
+    ap.add_argument("--bands", help='帯の指定 "ズーム:半径,…"（例 "14:0.35,12:1.0"）。0 は残り全部')
+    ap.add_argument("--delay", type=float, default=0.05, help="タイル1枚ごとの待ち（秒）")
+    ap.add_argument("--max-tiles", type=int, default=0, help="1つの帯のタイル数の上限（0=無制限）")
+    ap.add_argument("--no-cache", action="store_true", help="タイルを手元に保存しない")
+    ap.add_argument("--lon", type=float, default=CENTER[0])
+    ap.add_argument("--lat", type=float, default=CENTER[1])
+    ap.add_argument("--zooms", type=lambda s: [int(v) for v in s.split(",")], default=[6, 10, 14], help="probe で見るズーム")
+    ap.add_argument("--data-root", help="data フォルダの場所（既定 svgkit/data）")
+    a = ap.parse_args()
+    if a.data_root:
+        global RAW, OUT
+        RAW, OUT = Path(a.data_root) / "raw" / "b", Path(a.data_root) / "b"
+    {"probe": cmd_probe, "fetch": cmd_fetch, "merge": cmd_merge}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()
