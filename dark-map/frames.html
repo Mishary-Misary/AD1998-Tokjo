@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>表示範囲モックアップ（関東ダークマップ）</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="frames.css">
+</head>
+<body>
+  <div id="map" aria-label="関東地方のダーク地図"></div>
+
+  <details id="panel" open>
+    <summary>範囲モック</summary>
+    <div class="panel-body">
+      <div class="presets" role="group" aria-label="表示範囲">
+        <button type="button" data-preset="japan">日本</button>
+        <button type="button" data-preset="kanto">関東</button>
+        <button type="button" data-preset="wards">23区</button>
+        <button type="button" data-preset="center">都心</button>
+      </div>
+      <fieldset class="toggles">
+        <legend>表示</legend>
+        <label><input type="checkbox" id="t-labels" checked> 地名</label>
+        <label><input type="checkbox" data-layers="boundary-muni,boundary-pref" checked> 行政界</label>
+        <label><input type="checkbox" data-layers="rail-jr,rail-other" checked> 鉄道</label>
+        <label><input type="checkbox" data-layers="road-highway,road-main,road-minor" checked> 道路</label>
+        <label><input type="checkbox" data-layers="river"  checked> 河川</label>
+      </fieldset>
+      <ul class="legend">
+        <li><i class="k-pref"></i>都道府県界</li>
+        <li><i class="k-muni"></i>市区町村界</li>
+        <li><i class="k-jr"></i>JR線</li>
+        <li><i class="k-rail"></i>私鉄・地下鉄</li>
+        <li><i class="k-highway"></i>高速道路</li>
+        <li><i class="k-road"></i>国道・主要道路</li>
+      </ul>
+      <p class="help">ドラッグで移動、ホイール・ピンチ・ダブルクリックで拡大縮小、矢印キーと +/- も使えます。</p>
+    </div>
+  </details>
+
+
+  <div id="cross" hidden><i></i><i></i></div>
+  <div id="frame"><span id="frame-label"></span><i class="fh fh-e" data-h="e" title="ドラッグで幅を変える"></i><i class="fh fh-s" data-h="s" title="ドラッグで高さを変える"></i><i class="fh fh-se" data-h="se" title="ドラッグで幅と高さを変える"></i></div>
+
+  <details id="fpanel" open>
+    <summary>記事の表示範囲</summary>
+    <div class="panel-body">
+      <h3 class="first">最低範囲の決め方</h3>
+      <div class="modes">
+        <label><input type="radio" name="mode" value="overlap" checked> <b>端末の重複範囲にする</b><small>画面の中心と今の拡大率で、各端末の画面を重ねる。全端末に共通する部分が最低範囲、端末ごとの差が余白になる</small></label>
+        <label><input type="radio" name="mode" value="frame"> <b>枠で指定する</b><small>青い枠を最低範囲にして、どの端末にも入るよう拡大率を変える。形の違う分だけ上下または左右にはみ出す</small></label>
+      </div>
+
+      <div id="ctl-overlap">
+        <p class="hint">地図を動かして、<b>画面中央の十字</b>を場面の中心に、<b>拡大率</b>を記事での拡大率に合わせる。各端末は、この中心・この拡大率で映る。</p>
+      </div>
+      <div id="ctl-frame" hidden>
+        <div class="row">
+          <label>枠の大きさ
+            <select id="f-size"></select>
+          </label>
+          <div class="custom">
+            <input type="number" id="c-w" min="100" max="5000" step="10"> ×
+            <input type="number" id="c-h" min="100" max="5000" step="10"> px
+            <label class="lock"><input type="checkbox" id="f-lock"> 縦横比を固定</label>
+          </div>
+        </div>
+        <p class="hint">地図を動かして、<b>青い枠</b>の中を「どの端末でも必ず映したい範囲」に合わせる。枠の<b>右端・下端・右下の角をドラッグ</b>すると、形を変えられる。</p>
+      </div>
+
+      <h3>確認する端末</h3>
+      <div id="devs" class="devs"></div>
+
+      <h3>見え方（図）</h3>
+      <svg id="diagram" role="img" aria-label="最低範囲と最大範囲の関係図"></svg>
+      <p class="legend2"><span><i class="k-min"></i>最低範囲</span><span><i class="k-max"></i>最大範囲</span><span><i class="k-dev"></i>端末ごと</span></p>
+      <button type="button" id="b-lock" class="wide">固定して、全体を引いて見る</button>
+      <p class="hint" id="lock-note" hidden>固定中：範囲は変わらない。地図を自由に動かして確認できる。</p>
+
+      <dl class="readout" id="readout"></dl>
+      <details id="dev-table-wrap" class="devtable"><summary>端末ごとの内訳</summary><div id="dev-table"></div></details>
+
+      <div class="register">
+        <input type="text" id="f-name" placeholder="場面の名前（例：事変の起点）">
+        <button type="button" id="f-add">この範囲を場面に登録</button>
+      </div>
+
+      <h3>登録した場面</h3>
+      <ul id="scenes"></ul>
+
+      <details class="sub">
+        <summary>表示の切り替え</summary>
+        <div class="toggles2">
+          <label><input type="checkbox" id="s-win" checked> 窓の範囲</label>
+          <label><input type="checkbox" id="s-dev" checked> 端末ごとの枠（薄く）</label>
+          <label><input type="checkbox" id="s-scene" checked> 登録した場面の範囲</label>
+          <label><input type="checkbox" id="s-crop" checked> 切り出し範囲</label>
+          <label><input type="checkbox" id="s-dim" checked> 青い枠の外を暗くする</label>
+        </div>
+      </details>
+
+      <details class="sub">
+        <summary>判定の目安（変えられる）</summary>
+        <div class="params">
+          <label>粗さの許容(px) <input type="number" id="p-accept" min="0.5" max="4" step="0.25"></label>
+          <label>切り出しの誤差(px) <input type="number" id="p-crop" min="0.25" max="2" step="0.25"></label>
+          <label>切り出しの余白(%) <input type="number" id="p-margin" min="0" max="50" step="2"></label>
+        </div>
+      </details>
+
+      <details class="sub">
+        <summary>書き出し</summary>
+        <div class="io-buttons">
+          <button type="button" id="io-md">表（md）</button>
+          <button type="button" id="io-json">JSON</button>
+          <button type="button" id="io-load">JSONを読み込む</button>
+          <button type="button" id="io-clear">全部消す</button>
+        </div>
+        <textarea id="io" rows="6" spellcheck="false" placeholder="ここに書き出される。コピーして使う。JSONを貼って「読み込む」もできる。"></textarea>
+      </details>
+    </div>
+  </details>
+
+  <div id="status"><span id="st-center">—</span><span id="st-cursor"></span></div>
+  <div id="notice" hidden></div>
+
+  <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js"></script>
+  <script src="map-style.js"></script>
+  <script src="places.js"></script>
+  <script src="app.js"></script>
+  <script src="frame-calc.js"></script>
+  <script src="frames.js"></script>
+</body>
+</html>

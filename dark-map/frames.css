@@ -1,0 +1,129 @@
+/* 表示範囲モック（frames.html）専用。基本の見た目は style.css */
+#fpanel {
+  position: fixed; z-index: 4; top: 12px; right: 56px; width: 330px; max-height: calc(100vh - 24px); overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); font-size: 12px;
+}
+#fpanel:not([open]) { width: auto; }
+#fpanel summary { cursor: pointer; padding: 10px 12px; font-size: 14px; font-weight: bold; letter-spacing: 0.04em; list-style: none; }
+#fpanel summary::-webkit-details-marker { display: none; }
+#fpanel summary::after { content: "▾"; float: right; color: var(--muted); }
+#fpanel:not([open]) summary::after { content: "▸"; }
+#fpanel h3 { margin: 14px 0 6px; font-size: 11px; font-weight: normal; color: var(--muted); letter-spacing: 0.06em; border-top: 1px solid var(--line); padding-top: 10px; }
+#fpanel .row { margin-top: 10px; }
+#fpanel select, #fpanel input[type="text"], #fpanel input[type="number"], #fpanel textarea {
+  font: inherit; color: var(--text); background: #121922; border: 1px solid var(--line); padding: 5px 6px; max-width: 100%;
+}
+#fpanel select { width: 100%; margin-top: 4px; }
+#fpanel input[type="number"] { width: 64px; text-align: right; }
+#fpanel button {
+  font: inherit; font-size: 12px; color: var(--text); background: #121922; border: 1px solid var(--line); padding: 6px 8px; cursor: pointer;
+}
+#fpanel button:hover { border-color: var(--accent); }
+.hint { margin-top: 8px; color: var(--muted); line-height: 1.7; font-size: 11px; }
+.hint b { color: var(--text); font-weight: normal; border-bottom: 1px dashed var(--accent); }
+
+/* 枠：この中が記事に出る範囲。外側を暗くする */
+#frame {
+  position: fixed; z-index: 2; pointer-events: none; border: 1.5px solid var(--accent);
+  box-shadow: 0 0 0 9999px rgba(3, 5, 8, 0.3);
+}
+#frame-label { position: absolute; left: 0; top: -20px; font-size: 11px; font-family: var(--mono); color: var(--accent); white-space: nowrap; text-shadow: 0 0 3px #000; }
+#frame::before, #frame::after { content: ""; position: absolute; background: rgba(111, 168, 255, 0.35); }
+#frame::before { left: 50%; top: 0; bottom: 0; width: 1px; }
+#frame::after { top: 50%; left: 0; right: 0; height: 1px; }
+
+#frame.nodim { box-shadow: none; }
+.custom { margin-top: 6px; }
+.custom input { width: 70px; }
+.modes label, .devs label { display: block; line-height: 1.5; cursor: pointer; }
+.modes label { padding: 4px 0; }
+.modes small { display: block; margin-left: 20px; color: var(--muted); font-size: 11px; }
+.modes input, .devs input[type="checkbox"] { accent-color: var(--accent); margin-right: 4px; vertical-align: -2px; }
+.devs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+.devs .cu { grid-column: 1 / -1; }
+.devs .cu input[type="number"] { width: 62px; }
+.devs .dim { color: var(--muted); }
+.devtable { margin-top: 8px; }
+.devtable summary { cursor: pointer; color: var(--muted); font-size: 11px; padding: 2px 0; }
+.devtable table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 10.5px; margin-top: 4px; }
+.devtable th, .devtable td { text-align: right; padding: 2px 4px; border-bottom: 1px solid #1a232d; white-space: nowrap; }
+.devtable th:first-child, .devtable td:first-child { text-align: left; font-family: var(--sans); }
+.devtable th { color: var(--muted); font-weight: normal; }
+.k-min, .k-max { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; }
+.k-min { background: #5be28f; }
+.k-max { background: #ffa94a; }
+
+/* 読み取り欄 */
+.readout { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin-top: 10px; padding: 8px 10px; background: #0b1117; border: 1px solid var(--line); line-height: 1.6; }
+.readout dt { color: var(--muted); }
+.readout dd { font-family: var(--mono); font-size: 11.5px; word-break: break-all; }
+.readout dd.wide { grid-column: 1 / -1; }
+.verdict { grid-column: 1 / -1; margin-top: 4px; padding: 6px 8px; border-left: 3px solid var(--accent); background: #101923; font-size: 12px; line-height: 1.7; }
+.verdict.crop { border-left-color: #ff9a4a; }
+.verdict.bad { border-left-color: #ff4a5c; }
+.verdict small { display: block; color: var(--muted); font-size: 11px; }
+
+.register { display: flex; gap: 6px; margin-top: 10px; }
+.register input { flex: 1; min-width: 0; }
+
+#scenes { list-style: none; }
+#scenes li { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid #1a232d; }
+#scenes li .nm { cursor: pointer; }
+#scenes li .nm:hover { color: var(--accent); }
+#scenes li .sub { grid-column: 1 / -1; color: var(--muted); font-size: 11px; font-family: var(--mono); }
+#scenes li button { padding: 2px 6px; font-size: 11px; }
+.badge { display: inline-block; font-size: 10.5px; padding: 1px 6px; margin-left: 6px; border: 1px solid; vertical-align: 1px; }
+.badge.win { color: #7fe0a8; border-color: #3c7a58; }
+.badge.crop { color: #ff9a4a; border-color: #8a5424; }
+.empty { color: var(--muted); padding: 6px 0; }
+
+.toggles2 label, .params label { display: block; line-height: 2.1; cursor: pointer; }
+.toggles2 input { accent-color: var(--accent); margin-right: 4px; vertical-align: -2px; }
+.params label { display: flex; justify-content: space-between; align-items: center; }
+.io-buttons { display: grid; grid-template-columns: repeat(4, auto); gap: 4px; }
+#io { width: 100%; margin-top: 8px; font-family: var(--mono); font-size: 11px; white-space: pre; }
+
+/* 地図上のラベル（MapLibre の Marker） */
+.fm-label.small { font-size: 9.5px; opacity: 0.7; padding: 0 3px; }
+.fm-label { font-size: 11px; font-family: var(--mono); padding: 1px 4px; background: rgba(7, 10, 15, 0.8); border: 1px solid currentColor; white-space: nowrap; pointer-events: none; }
+
+@media (max-width: 1000px) {
+  #fpanel { top: auto; bottom: 28px; right: 12px; left: 12px; width: auto; max-height: 46vh; }
+  #panel { display: none; }
+}
+
+/* 枠のドラッグ用の取っ手 */
+.fh { position: absolute; pointer-events: auto; background: var(--accent); opacity: 0.9; z-index: 3; touch-action: none; }
+.fh:hover { opacity: 1; box-shadow: 0 0 0 3px rgba(111, 168, 255, 0.35); }
+.fh-e { right: -5px; top: 50%; width: 9px; height: 34px; margin-top: -17px; cursor: ew-resize; border-radius: 2px; }
+.fh-s { bottom: -5px; left: 50%; height: 9px; width: 34px; margin-left: -17px; cursor: ns-resize; border-radius: 2px; }
+.fh-se { right: -7px; bottom: -7px; width: 14px; height: 14px; cursor: nwse-resize; border-radius: 2px; }
+.custom .lock { display: inline-block; margin-left: 8px; color: var(--muted); }
+.custom .lock input { accent-color: var(--accent); vertical-align: -2px; }
+.devtable td.ov { color: #ffa94a; }
+
+#fpanel h3.first { border-top: 0; margin-top: 10px; padding-top: 0; }
+#cross { position: fixed; z-index: 2; width: 0; height: 0; pointer-events: none; }
+#cross i { position: absolute; background: var(--accent); }
+#cross i:first-child { left: -14px; top: -0.5px; width: 28px; height: 1px; }
+#cross i:last-child { top: -14px; left: -0.5px; height: 28px; width: 1px; }
+#diagram { display: block; width: 100%; height: 200px; background: #0b1117; border: 1px solid var(--line); }
+.legend2 { display: flex; gap: 12px; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.k-dev { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; border: 1px solid #8d9aa8; }
+#fpanel button.wide { width: 100%; margin-top: 8px; }
+#fpanel button.on { border-color: #ffa94a; color: #ffa94a; }
+details.sub { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+details.sub > summary { cursor: pointer; color: var(--muted); font-size: 11px; letter-spacing: 0.06em; list-style: none; }
+details.sub > summary::before { content: "▸ "; }
+details.sub[open] > summary::before { content: "▾ "; }
+details.sub > summary::-webkit-details-marker { display: none; }
+details.sub .toggles2, details.sub .params, details.sub .io-buttons { margin-top: 6px; }
+
+#diagram .d-max { fill: rgba(255, 169, 74, 0.12); stroke: #ffa94a; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+#diagram .d-dev { fill: none; stroke: #8d9aa8; stroke-width: 1; stroke-opacity: 0.8; vector-effect: non-scaling-stroke; }
+#diagram .d-min { fill: rgba(91, 226, 143, 0.14); stroke: #5be28f; stroke-width: 1.8; vector-effect: non-scaling-stroke; }
+#diagram .d-t { fill: #8d9aa8; font-family: var(--sans); }
+#diagram .d-tmin { fill: #5be28f; font-family: var(--mono); }
+#diagram .d-tmax { fill: #ffa94a; font-family: var(--mono); }
+.readout small { color: var(--muted); font-size: 10.5px; font-family: var(--sans); }
+#frame[hidden], #cross[hidden] { display: none; }

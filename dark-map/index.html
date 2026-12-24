@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>関東ダークマップ</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="map" aria-label="関東地方のダーク地図"></div>
+
+  <details id="panel" open>
+    <summary>関東ダークマップ</summary>
+    <div class="panel-body">
+      <div class="presets" role="group" aria-label="表示範囲">
+        <button type="button" data-preset="japan">日本</button>
+        <button type="button" data-preset="kanto">関東</button>
+        <button type="button" data-preset="wards">23区</button>
+        <button type="button" data-preset="center">都心</button>
+      </div>
+      <fieldset class="toggles">
+        <legend>表示</legend>
+        <label><input type="checkbox" id="t-labels" checked> 地名</label>
+        <label><input type="checkbox" data-layers="boundary-muni,boundary-pref" checked> 行政界</label>
+        <label><input type="checkbox" data-layers="rail-jr,rail-other" checked> 鉄道</label>
+        <label><input type="checkbox" data-layers="road-highway,road-main,road-minor" checked> 道路</label>
+        <label><input type="checkbox" data-layers="river"  checked> 河川</label>
+      </fieldset>
+      <ul class="legend">
+        <li><i class="k-pref"></i>都道府県界</li>
+        <li><i class="k-muni"></i>市区町村界</li>
+        <li><i class="k-jr"></i>JR線</li>
+        <li><i class="k-rail"></i>私鉄・地下鉄</li>
+        <li><i class="k-highway"></i>高速道路</li>
+        <li><i class="k-road"></i>国道・主要道路</li>
+      </ul>
+      <p class="help">ドラッグで移動、ホイール・ピンチ・ダブルクリックで拡大縮小、矢印キーと +/- も使えます。</p>
+    </div>
+  </details>
+
+  <div id="status"><span id="st-center">—</span><span id="st-cursor"></span></div>
+  <div id="notice" hidden></div>
+
+  <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js"></script>
+  <script src="map-style.js"></script>
+  <script src="places.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
