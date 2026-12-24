@@ -19,6 +19,7 @@
 | [02-references.md](02-references.md) | 参考資料集（歴史、実装解説、ライブラリ、仕様、対応状況、地図、アクセシビリティ） | 一次資料に当たりたい |
 | [03-wikidot-css-only.md](03-wikidot-css-only.md) | Wikidot・CSS完結の実装手順。最小例つき | SCP財団Wikiに載せたい |
 | [04-html-js.md](04-html-js.md) | HTML（JavaScript併用）の実装手順。最小例つき | 自前のページ・地図で作りたい |
+| [07-camera-editor.md](07-camera-editor.md) | カメラ位置エディタの使い方と、書き出されるCSSの仕組み（`animation-timeline`、`@property`、スタイルクエリ、`transition`） | 章ごとの構図をドラッグで決めたい。CSSがなぜ動くのか知りたい |
 
 どちらで作るか迷ったら、次の表で選ぶ。
 
@@ -41,12 +42,14 @@
 | [examples/02-html-js.html](examples/02-html-js.html) | HTML + JavaScript の最小例（ライブラリなし） |
 | [examples/tools/make_keyframes.py](examples/tools/make_keyframes.py) | 章の数と構図から keyframes を作る |
 | [examples/tools/wikidot_to_html.py](examples/tools/wikidot_to_html.py) | `wikidot-minimal.txt` を簡易変換して `01-css-only.html` を作る |
+| [examples/tools/camera-editor.html](examples/tools/camera-editor.html) | 章ごとのカメラ位置（x・y・倍率）をドラッグで決め、CSSと章リストを書き出す（単体で動く。[07](07-camera-editor.md)） |
 
 `01-css-only.html` は Wikidot の実際の変換ではなく、簡易な模擬。**本物のWikidotで貼って確かめるまでは、動作は「未確認」と考えること。**
 
 ## 確かめた範囲
 
 - 最小例2つは、Chromium（Playwright）で、スマホ幅（390×780）、章ごとのスクロール、「視差を減らす」設定の有無を確かめた。
+- カメラ位置エディタと、その書き出しCSSも、Chromium（Playwright）で確かめた。範囲は [07 の§8](07-camera-editor.md)。
 - Safari、Firefox、実機のiPhone、本物のWikidotでは確かめていない。該当する記述には「未確認」と書いてある。
 - 参考資料のURLは調査時点（2026年12月）に開いたもの。内容は変わりうる。
 
