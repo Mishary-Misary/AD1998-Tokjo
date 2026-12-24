@@ -116,32 +116,43 @@
   }
 
   /**
-   * 基準の表示（ref: {w,h}）で bbox0 が映っているとき、他の端末では何が映るか。
-   *   mode "fixed": 縮尺（1pxの長さ）を全端末でそろえる。大きい画面ほど広く映る。
-   *   mode "fit"  : bbox0 が必ず入るよう、端末ごとに縮尺を変える。
-   * 戻り値の max = 全端末の範囲を合わせた最大、min = 全端末に共通して映る最低。
+   * 枠 frame（{w,h}: 画面上の大きさ）が地図の bbox0 を映しているとき、各端末（devs）では何が映るか。
+   *   mode "fit"  : bbox0 を「最低表示範囲」として全端末で共有する。端末ごとに縮尺を変えて、
+   *                 bbox0 が必ず入るようにする。端末の形に応じて、上下または左右にはみ出す。
+   *   mode "fixed": 枠の縮尺（1pxの長さ）を全端末でそろえる。大きい画面ほど広く映る。
+   * 戻り値の max = 全端末の範囲を合わせた最大（余白を含む）、min = 全端末に共通して映る最低。
+   * devs が空のときは、枠そのものを1つの端末として扱う。
    */
-  function deviceExtents(bbox0, ref, devs, mode) {
+  function deviceExtents(bbox0, frame, devs, mode) {
     const c = center(bbox0);
     const [w0, h0] = spanM(bbox0);
-    const mpp0 = w0 / ref.w;
-    const all = [ref].concat(devs || []).filter((d, i, a) => a.findIndex((x) => x.w === d.w && x.h === d.h) === i);
-    const items = all.map((d) => {
+    const mpp0 = w0 / frame.w;
+    const list = devs && devs.length ? devs : [{ name: "基準枠", w: frame.w, h: frame.h }];
+    const uniq = list.filter((d, i, a) => a.findIndex((x) => x.w === d.w && x.h === d.h) === i);
+    const items = uniq.map((d) => {
       const mpp = mode === "fixed" ? mpp0 : Math.max(w0 / d.w, h0 / d.h);
-      const lat = c[1];
-      return { name: d.name, w: d.w, h: d.h, mpp, bbox: bboxAround(c, mpp, d.w, d.h), zoomML: zoomFromMpp(mpp, lat) };
+      return { name: d.name, w: d.w, h: d.h, mpp, bbox: bboxAround(c, mpp, d.w, d.h), zoomML: zoomFromMpp(mpp, c[1]) };
     });
     const max = [Math.min(...items.map((i) => i.bbox[0])), Math.min(...items.map((i) => i.bbox[1])), Math.max(...items.map((i) => i.bbox[2])), Math.max(...items.map((i) => i.bbox[3]))];
-    const min = [Math.max(...items.map((i) => i.bbox[0])), Math.max(...items.map((i) => i.bbox[1])), Math.min(...items.map((i) => i.bbox[2])), Math.min(...items.map((i) => i.bbox[3]))];
-    const mpps = items.map((i) => i.mpp);
+    const min = mode === "fixed"
+      ? [Math.max(...items.map((i) => i.bbox[0])), Math.max(...items.map((i) => i.bbox[1])), Math.min(...items.map((i) => i.bbox[2])), Math.min(...items.map((i) => i.bbox[3]))]
+      : bbox0.slice();
+    const [mw, mh] = spanM(min);
+    // 端末ごとの、最低範囲からのはみ出し（片側あたり、km）
+    items.forEach((i) => {
+      const [iw, ih] = spanM(i.bbox);
+      i.ovX = Math.max(0, (iw - mw) / 2) / 1000;
+      i.ovY = Math.max(0, (ih - mh) / 2) / 1000;
+    });
     const fine = items.reduce((a, b) => (b.mpp < a.mpp ? b : a));
     const coarse = items.reduce((a, b) => (b.mpp > a.mpp ? b : a));
-    return { center: c, mpp0, items, max, min, fine, coarse, mppMin: Math.min(...mpps), mppMax: Math.max(...mpps) };
+    return { center: c, mpp0, items, max, min, fine, coarse, mppMin: fine.mpp, mppMax: coarse.mpp,
+      ovX: Math.max(...items.map((i) => i.ovX)), ovY: Math.max(...items.map((i) => i.ovY)) };
   }
 
   /** 複数端末の場面を調べる。窓は「最大範囲が収まるか」、細かさは「最も細かい縮尺」で判定する。 */
-  function analyzeMulti(bbox0, ref, devs, mode, opt) {
-    const ext = deviceExtents(bbox0, ref, devs, mode);
+  function analyzeMulti(bbox0, frame, devs, mode, opt) {
+    const ext = deviceExtents(bbox0, frame, devs, mode);
     const a = analyzeCore(ext.max, ext.mppMin, opt);
     const [mw, mh] = spanM(ext.min);
     a.ext = ext;

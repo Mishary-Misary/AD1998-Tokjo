@@ -41,29 +41,30 @@
   </details>
 
 
-  <div id="frame" aria-hidden="true"><span id="frame-label"></span></div>
+  <div id="frame"><span id="frame-label"></span><i class="fh fh-e" data-h="e" title="ドラッグで幅を変える"></i><i class="fh fh-s" data-h="s" title="ドラッグで高さを変える"></i><i class="fh fh-se" data-h="se" title="ドラッグで幅と高さを変える"></i></div>
 
   <details id="fpanel" open>
     <summary>記事の表示範囲</summary>
     <div class="panel-body">
       <div class="row">
-        <label>基準の表示サイズ（画面の枠になる）
+        <label>枠の大きさ（青い枠＝最低表示範囲）
           <select id="f-size"></select>
         </label>
-        <div id="f-custom" class="custom" hidden>
-          <input type="number" id="c-w" min="200" max="5000" step="10"> ×
-          <input type="number" id="c-h" min="200" max="5000" step="10"> px
+        <div class="custom">
+          <input type="number" id="c-w" min="100" max="5000" step="10"> ×
+          <input type="number" id="c-h" min="100" max="5000" step="10"> px
+          <label class="lock"><input type="checkbox" id="f-lock"> 縦横比を固定</label>
         </div>
       </div>
-      <p class="hint">地図を動かして、<b>青い枠</b>の中が記事に出したい範囲になるよう合わせる。</p>
+      <p class="hint">地図を動かして、<b>青い枠</b>の中が「どの端末でも必ず映したい範囲」になるよう合わせる。枠の<b>右端・下端・右下の角をドラッグ</b>すると、形を自由に変えられる。</p>
 
-      <h3>縮尺の扱い（端末が変わるとき）</h3>
+      <h3>端末が変わるとき</h3>
       <div class="modes">
-        <label><input type="radio" name="mode" value="fit" checked> <b>最低範囲に合わせる</b><small>青い枠が、どの端末にも必ず入る。端末ごとに拡大率が変わる</small></label>
-        <label><input type="radio" name="mode" value="fixed"> <b>同じ縮尺</b><small>1pxの長さを全端末でそろえる。大きい画面ほど広く映る</small></label>
+        <label><input type="radio" name="mode" value="fit" checked> <b>最低範囲を共有する</b><small>青い枠が、どの端末にも必ず入る。端末の形に合わせて、上下または左右にはみ出して映る</small></label>
+        <label><input type="radio" name="mode" value="fixed"> <b>同じ縮尺にする</b><small>枠の大きさ(px)を基準に、1pxの長さを全端末でそろえる。大きい画面ほど広く映る</small></label>
       </div>
 
-      <h3>確認する端末（基準は常に含む）</h3>
+      <h3>確認する端末</h3>
       <div id="devs" class="devs"></div>
 
       <dl class="readout" id="readout"></dl>

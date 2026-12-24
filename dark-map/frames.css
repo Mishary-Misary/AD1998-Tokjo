@@ -91,3 +91,13 @@
   #fpanel { top: auto; bottom: 28px; right: 12px; left: 12px; width: auto; max-height: 46vh; }
   #panel { display: none; }
 }
+
+/* 枠のドラッグ用の取っ手 */
+.fh { position: absolute; pointer-events: auto; background: var(--accent); opacity: 0.9; z-index: 3; touch-action: none; }
+.fh:hover { opacity: 1; box-shadow: 0 0 0 3px rgba(111, 168, 255, 0.35); }
+.fh-e { right: -5px; top: 50%; width: 9px; height: 34px; margin-top: -17px; cursor: ew-resize; border-radius: 2px; }
+.fh-s { bottom: -5px; left: 50%; height: 9px; width: 34px; margin-left: -17px; cursor: ns-resize; border-radius: 2px; }
+.fh-se { right: -7px; bottom: -7px; width: 14px; height: 14px; cursor: nwse-resize; border-radius: 2px; }
+.custom .lock { display: inline-block; margin-left: 8px; color: var(--muted); }
+.custom .lock input { accent-color: var(--accent); vertical-align: -2px; }
+.devtable td.ov { color: #ffa94a; }
