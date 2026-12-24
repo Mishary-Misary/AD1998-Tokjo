@@ -47,18 +47,27 @@
     <summary>記事の表示範囲</summary>
     <div class="panel-body">
       <div class="row">
-        <label>記事の地図の表示サイズ
-          <select id="f-size">
-            <option value="pc">PC 720×480</option>
-            <option value="wide">横長 960×540</option>
-            <option value="phone">スマホ 360×480</option>
-            <option value="square">正方形 600×600</option>
-          </select>
+        <label>基準の表示サイズ（画面の枠になる）
+          <select id="f-size"></select>
         </label>
+        <div id="f-custom" class="custom" hidden>
+          <input type="number" id="c-w" min="200" max="5000" step="10"> ×
+          <input type="number" id="c-h" min="200" max="5000" step="10"> px
+        </div>
       </div>
-      <p class="hint">地図を動かして、<b>枠の中</b>が記事に出したい範囲になるよう合わせる。枠の外は、記事には出ない。</p>
+      <p class="hint">地図を動かして、<b>青い枠</b>の中が記事に出したい範囲になるよう合わせる。</p>
+
+      <h3>縮尺の扱い（端末が変わるとき）</h3>
+      <div class="modes">
+        <label><input type="radio" name="mode" value="fit" checked> <b>最低範囲に合わせる</b><small>青い枠が、どの端末にも必ず入る。端末ごとに拡大率が変わる</small></label>
+        <label><input type="radio" name="mode" value="fixed"> <b>同じ縮尺</b><small>1pxの長さを全端末でそろえる。大きい画面ほど広く映る</small></label>
+      </div>
+
+      <h3>確認する端末（基準は常に含む）</h3>
+      <div id="devs" class="devs"></div>
 
       <dl class="readout" id="readout"></dl>
+      <details id="dev-table-wrap" class="devtable"><summary>端末ごとの内訳</summary><div id="dev-table"></div></details>
 
       <div class="register">
         <input type="text" id="f-name" placeholder="場面の名前（例：事変の起点）">
@@ -71,8 +80,10 @@
       <h3>表示</h3>
       <div class="toggles2">
         <label><input type="checkbox" id="s-win" checked> 窓の範囲</label>
+        <label><input type="checkbox" id="s-dev"> 端末ごとの枠（薄く）</label>
         <label><input type="checkbox" id="s-scene" checked> 場面の範囲</label>
         <label><input type="checkbox" id="s-crop" checked> 切り出し範囲</label>
+        <label><input type="checkbox" id="s-dim" checked> 青い枠の外を暗くする</label>
       </div>
 
       <h3>判定の目安（変えられる）</h3>

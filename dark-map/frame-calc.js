@@ -54,18 +54,16 @@
   }
 
   /**
-   * 1つの場面を調べる。
-   * bbox: [西,南,東,北]（記事の表示枠が地図上で占める範囲）、artW/artH: 記事での表示サイズ(px)
+   * bbox（記事の表示で最大の範囲）と、そのときの最も細かい縮尺 mpp から、窓・切り出しを判定する。
    */
-  function analyze(bbox, artW, artH, opt) {
+  function analyzeCore(bbox, mpp, opt) {
     const o = Object.assign({}, DEFAULTS, opt || {});
     const [wM, hM] = spanM(bbox);
     const c = center(bbox);
-    const mpp = wM / artW;
     const zoomML = zoomFromMpp(mpp, c[1]);
     const out = {
       bbox, center: c, widthKm: wM / 1000, heightKm: hM / 1000, mpp,
-      zoomML, zoomGSI: zoomML + 1, artW, artH, window: null, crop: null, windows: [],
+      zoomML, zoomGSI: zoomML + 1, window: null, crop: null, windows: [],
     };
     for (const w of WINDOWS) {
       const tolM = w.tol * M_PER_DEG;
@@ -86,12 +84,73 @@
     if (mpp >= o.aMinMpp) out.source = "A可";
     else if (mpp >= o.bMinMpp) out.source = "Bが必要";
     else out.source = "Bでも精度の限界";
-    // 窓の範囲外に出ていて、どの窓にも入らない場合の注記
     if (!out.windows.some((x) => x.inside)) out.note = "どの窓の範囲にも収まらない";
     return out;
   }
 
-  const api = { DEFAULTS, WINDOWS, M_PER_DEG, spanM, center, zoomFromMpp, mppFromZoom, contains, expand, bboxFromCenterZoom, analyze };
+  /** 表示サイズが1つだけの場合。bbox: [西,南,東,北]、artW/artH: 記事での表示サイズ(px) */
+  function analyze(bbox, artW, artH, opt) {
+    const [wM] = spanM(bbox);
+    return Object.assign(analyzeCore(bbox, wM / artW, opt), { artW, artH });
+  }
+
+  // ---------- 複数の端末 ----------
+  // 画面の表示サイズ（CSS px）。ブラウザの枠や拡大設定で実際は変わるので、目安。
+  const DEVICES = [
+    { key: "pc-embed", name: "PC 記事内", w: 720, h: 480 },
+    { key: "phone-embed", name: "スマホ 記事内", w: 360, h: 480 },
+    { key: "phone-p", name: "スマホ縦", w: 390, h: 844 },
+    { key: "phone-l", name: "スマホ横", w: 844, h: 390 },
+    { key: "tab-p", name: "タブレット縦", w: 768, h: 1024 },
+    { key: "tab-l", name: "タブレット横", w: 1024, h: 768 },
+    { key: "laptop", name: "ノートPC", w: 1366, h: 768 },
+    { key: "fhd", name: "フルHD（全画面）", w: 1920, h: 1080 },
+    { key: "wqhd", name: "WQHD（全画面）", w: 2560, h: 1440 },
+  ];
+
+  // 中心 c を共通にして、縮尺 mpp で w×h px が映す範囲
+  function bboxAround(c, mpp, w, h) {
+    const dLon = (w * mpp) / (M_PER_DEG * cosd(c[1])) / 2;
+    const dLat = (h * mpp) / M_PER_DEG / 2;
+    return [c[0] - dLon, c[1] - dLat, c[0] + dLon, c[1] + dLat];
+  }
+
+  /**
+   * 基準の表示（ref: {w,h}）で bbox0 が映っているとき、他の端末では何が映るか。
+   *   mode "fixed": 縮尺（1pxの長さ）を全端末でそろえる。大きい画面ほど広く映る。
+   *   mode "fit"  : bbox0 が必ず入るよう、端末ごとに縮尺を変える。
+   * 戻り値の max = 全端末の範囲を合わせた最大、min = 全端末に共通して映る最低。
+   */
+  function deviceExtents(bbox0, ref, devs, mode) {
+    const c = center(bbox0);
+    const [w0, h0] = spanM(bbox0);
+    const mpp0 = w0 / ref.w;
+    const all = [ref].concat(devs || []).filter((d, i, a) => a.findIndex((x) => x.w === d.w && x.h === d.h) === i);
+    const items = all.map((d) => {
+      const mpp = mode === "fixed" ? mpp0 : Math.max(w0 / d.w, h0 / d.h);
+      const lat = c[1];
+      return { name: d.name, w: d.w, h: d.h, mpp, bbox: bboxAround(c, mpp, d.w, d.h), zoomML: zoomFromMpp(mpp, lat) };
+    });
+    const max = [Math.min(...items.map((i) => i.bbox[0])), Math.min(...items.map((i) => i.bbox[1])), Math.max(...items.map((i) => i.bbox[2])), Math.max(...items.map((i) => i.bbox[3]))];
+    const min = [Math.max(...items.map((i) => i.bbox[0])), Math.max(...items.map((i) => i.bbox[1])), Math.min(...items.map((i) => i.bbox[2])), Math.min(...items.map((i) => i.bbox[3]))];
+    const mpps = items.map((i) => i.mpp);
+    const fine = items.reduce((a, b) => (b.mpp < a.mpp ? b : a));
+    const coarse = items.reduce((a, b) => (b.mpp > a.mpp ? b : a));
+    return { center: c, mpp0, items, max, min, fine, coarse, mppMin: Math.min(...mpps), mppMax: Math.max(...mpps) };
+  }
+
+  /** 複数端末の場面を調べる。窓は「最大範囲が収まるか」、細かさは「最も細かい縮尺」で判定する。 */
+  function analyzeMulti(bbox0, ref, devs, mode, opt) {
+    const ext = deviceExtents(bbox0, ref, devs, mode);
+    const a = analyzeCore(ext.max, ext.mppMin, opt);
+    const [mw, mh] = spanM(ext.min);
+    a.ext = ext;
+    a.minKm = [mw / 1000, mh / 1000];
+    a.maxKm = [a.widthKm, a.heightKm];
+    return a;
+  }
+
+  const api = { DEFAULTS, WINDOWS, DEVICES, M_PER_DEG, spanM, center, zoomFromMpp, mppFromZoom, contains, expand, bboxFromCenterZoom, bboxAround, analyze, analyzeCore, deviceExtents, analyzeMulti };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.FrameCalc = api;
 })(typeof window !== "undefined" ? window : globalThis);
