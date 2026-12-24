@@ -101,3 +101,29 @@
 .custom .lock { display: inline-block; margin-left: 8px; color: var(--muted); }
 .custom .lock input { accent-color: var(--accent); vertical-align: -2px; }
 .devtable td.ov { color: #ffa94a; }
+
+#fpanel h3.first { border-top: 0; margin-top: 10px; padding-top: 0; }
+#cross { position: fixed; z-index: 2; width: 0; height: 0; pointer-events: none; }
+#cross i { position: absolute; background: var(--accent); }
+#cross i:first-child { left: -14px; top: -0.5px; width: 28px; height: 1px; }
+#cross i:last-child { top: -14px; left: -0.5px; height: 28px; width: 1px; }
+#diagram { display: block; width: 100%; height: 200px; background: #0b1117; border: 1px solid var(--line); }
+.legend2 { display: flex; gap: 12px; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.k-dev { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; border: 1px solid #8d9aa8; }
+#fpanel button.wide { width: 100%; margin-top: 8px; }
+#fpanel button.on { border-color: #ffa94a; color: #ffa94a; }
+details.sub { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+details.sub > summary { cursor: pointer; color: var(--muted); font-size: 11px; letter-spacing: 0.06em; list-style: none; }
+details.sub > summary::before { content: "▸ "; }
+details.sub[open] > summary::before { content: "▾ "; }
+details.sub > summary::-webkit-details-marker { display: none; }
+details.sub .toggles2, details.sub .params, details.sub .io-buttons { margin-top: 6px; }
+
+#diagram .d-max { fill: rgba(255, 169, 74, 0.12); stroke: #ffa94a; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+#diagram .d-dev { fill: none; stroke: #8d9aa8; stroke-width: 1; stroke-opacity: 0.8; vector-effect: non-scaling-stroke; }
+#diagram .d-min { fill: rgba(91, 226, 143, 0.14); stroke: #5be28f; stroke-width: 1.8; vector-effect: non-scaling-stroke; }
+#diagram .d-t { fill: #8d9aa8; font-family: var(--sans); }
+#diagram .d-tmin { fill: #5be28f; font-family: var(--mono); }
+#diagram .d-tmax { fill: #ffa94a; font-family: var(--mono); }
+.readout small { color: var(--muted); font-size: 10.5px; font-family: var(--sans); }
+#frame[hidden], #cross[hidden] { display: none; }
