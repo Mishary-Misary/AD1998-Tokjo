@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>章カメラ位置エディタ</title>
+<style>
+/* layout idea: sticky preview stage on the left, chapter list + exports on the right; stacked on phones */
+:root{
+  --bg:#f2f3ef; --surface:#fbfbf8; --ink:#1b2321; --muted:#5d6864; --line:#d3d8d2;
+  --accent:#0a6c85; --accent-ink:#ffffff; --sel:#d4491a; --grid:rgba(10,108,133,.2); --stage:#e1e6e0;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#121719; --surface:#1a2124; --ink:#e5ebe8; --muted:#97a39e; --line:#2d3836;
+    --accent:#5cc3df; --accent-ink:#06222b; --sel:#ff8a55; --grid:rgba(92,195,223,.22); --stage:#0e1315;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121719; --surface:#1a2124; --ink:#e5ebe8; --muted:#97a39e; --line:#2d3836;
+  --accent:#5cc3df; --accent-ink:#06222b; --sel:#ff8a55; --grid:rgba(92,195,223,.22); --stage:#0e1315;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 var(--sans);-webkit-text-size-adjust:100%}
+h1,h2{margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.page{max-width:1080px;margin:0 auto;padding:20px 16px 56px;display:grid;gap:16px}
+header p{margin:4px 0 0;color:var(--muted);font-size:14px;max-width:62ch}
+h1{font-size:22px;line-height:1.3}
+h2{font-size:13px;letter-spacing:.04em;color:var(--muted);font-weight:700;margin-bottom:10px}
+.cols{display:grid;gap:16px}
+@media (min-width:880px){
+  .cols{grid-template-columns:minmax(320px,400px) 1fr;align-items:start}
+  .left{position:sticky;top:12px}
+}
+.left,.right{display:grid;gap:16px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
+
+/* segmented controls */
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.btn{border:1px solid var(--line);background:transparent;border-radius:7px;padding:6px 11px;font-size:13px;min-height:34px}
+.seg button[aria-pressed="true"],.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.danger{color:var(--sel);border-color:var(--sel)}
+.btn:disabled{opacity:.4;cursor:default}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+select{border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:5px 8px;min-height:34px}
+
+/* stage */
+.stage{position:relative;overflow:hidden;margin-inline:auto;background:var(--stage);border:1px solid var(--line);border-radius:8px;touch-action:none;user-select:none;-webkit-user-select:none}
+.stage[data-aspect="9/16"]{aspect-ratio:9/16;width:min(100%,300px)}
+.stage[data-aspect="16/9"]{aspect-ratio:16/9;width:100%}
+.stage[data-aspect="1/1"]{aspect-ratio:1/1;width:min(100%,380px)}
+.stage[data-mode="fly"],.stage[data-mode="scrub"]{touch-action:pan-y}
+.stage[data-mode="view"]{cursor:grab}
+.cam,.dip,.world{position:absolute;inset:0}
+.world{background-color:color-mix(in srgb,var(--surface) 70%,var(--stage));
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:10% 10%;background-position:center;background-repeat:repeat;outline:2px solid var(--accent)}
+.world.img{background-size:cover;background-repeat:no-repeat;background-position:center}
+.world.img .marks{display:none}
+.axis{position:absolute;background:var(--accent);opacity:.55}
+.axis.h{left:0;right:0;top:50%;height:2px;margin-top:-1px}
+.axis.v{top:0;bottom:0;left:50%;width:2px;margin-left:-1px}
+.mark{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:600 12px var(--mono)}
+.mark::after{content:attr(data-n);position:absolute;left:30px;white-space:nowrap;color:var(--muted);font:400 10px var(--sans)}
+.frames{position:absolute;inset:0;pointer-events:none}
+.frames svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.frames polyline{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 4}
+.fr{position:absolute;border:1.5px solid var(--muted);border-radius:2px}
+.fr span{position:absolute;left:2px;top:0;font:600 11px/1.3 var(--mono);color:var(--muted)}
+.fr.sel{border:2.5px solid var(--sel);background:color-mix(in srgb,var(--sel) 12%,transparent)}
+.fr.sel span{color:var(--sel)}
+.vp{position:absolute;left:8px;top:8px;right:8px;pointer-events:none;font:600 11px/1.4 var(--mono);color:var(--ink);text-shadow:0 0 3px var(--surface),0 0 3px var(--surface),0 0 6px var(--surface)}
+.hint{margin:10px 0 0;font-size:13px;color:var(--muted)}
+.ctl{display:flex;align-items:center;gap:10px;margin-top:10px}
+.ctl input[type=range]{flex:1;min-width:0}
+
+/* chapters */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{min-width:42px;min-height:40px;border:1px solid var(--line);background:transparent;border-radius:8px;font:600 14px var(--mono)}
+.chip[aria-pressed="true"]{border-color:var(--sel);color:var(--sel);box-shadow:inset 0 0 0 1px var(--sel)}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fields .wide{grid-column:1/-1}
+label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+input[type=number],input[type=text]{width:100%;min-height:38px;border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:5px 8px;font:14px var(--mono);color:var(--ink)}
+input[type=text]{font-family:var(--sans)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--ink)}
+.chk input{margin-top:5px}
+.opts .wide{grid-column:1/-1}
+
+/* output */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{border:1px solid var(--line);background:transparent;border-radius:7px;padding:6px 10px;font-size:13px;min-height:34px}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+textarea{width:100%;min-height:260px;resize:vertical;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:10px;font:12.5px/1.55 var(--mono);color:var(--ink);tab-size:2;white-space:pre;overflow:auto}
+textarea.short{min-height:150px}
+.status{font-size:13px;color:var(--muted);min-height:1.4em;margin:8px 0 0}
+.note{font-size:13px;color:var(--muted)}
+.note ul{margin:6px 0 0;padding-left:1.2em}
+.note li{margin:3px 0}
+details summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>章カメラ位置エディタ</h1>
+    <p>章ごとの x・y・倍率をドラッグで決めて、fly 方式とスクロール連動方式の CSS、章リストを書き出します。数字は vmax で、章リストの「x y 倍率」と同じ形式です。</p>
+  </header>
+
+  <div class="cols">
+    <div class="left">
+      <section class="card" aria-label="プレビュー">
+        <div class="bar">
+          <div class="seg" role="group" aria-label="表示モード">
+            <button type="button" data-mode="view" aria-pressed="true">視点</button>
+            <button type="button" data-mode="overview" aria-pressed="false">全体図</button>
+            <button type="button" data-mode="fly" aria-pressed="false">fly 再生</button>
+            <button type="button" data-mode="scrub" aria-pressed="false">スクロール連動</button>
+          </div>
+          <select id="aspect" aria-label="画面の縦横比">
+            <option value="9/16">縦長 9:16</option>
+            <option value="16/9">横長 16:9</option>
+            <option value="1/1">正方形</option>
+          </select>
+        </div>
+        <div class="stage" id="stage" data-aspect="9/16" data-mode="view">
+          <div class="cam" id="cam"><div class="dip" id="dip"><div class="world" id="world">
+            <div class="axis h"></div><div class="axis v"></div>
+            <div class="marks" id="marks">
+              <span class="mark" style="left:18%;top:22%" data-n="北西">A</span>
+              <span class="mark" style="left:72%;top:18%" data-n="北東">B</span>
+              <span class="mark" style="left:50%;top:50%" data-n="中央">C</span>
+              <span class="mark" style="left:24%;top:76%" data-n="南西">D</span>
+              <span class="mark" style="left:80%;top:74%" data-n="南東">E</span>
+            </div>
+          </div></div></div>
+          <div class="frames" id="frames" hidden></div>
+          <div class="vp" id="vp"></div>
+        </div>
+        <div class="ctl" id="playRow" hidden>
+          <button type="button" class="btn primary" id="play">▶ 章0から再生</button>
+          <span class="note" id="playInfo"></span>
+        </div>
+        <div class="ctl" id="scrubRow" hidden>
+          <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="スクロールの進み具合">
+          <span class="note" id="scrubInfo" style="min-width:5.5em;text-align:right;font-family:var(--mono)"></span>
+        </div>
+        <p class="hint" id="hint"></p>
+        <p class="note" style="margin:6px 0 0">プレースホルダの地図です。自分の地図画像を重ねて合わせられます。</p>
+        <div class="row">
+          <label class="btn" style="display:inline-flex;align-items:center;cursor:pointer;color:var(--ink)">背景画像を選ぶ<input type="file" id="bgfile" accept="image/*" style="display:none"></label>
+          <button type="button" class="btn" id="bgclear">背景をクリア</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="right">
+      <section class="card" aria-label="章">
+        <h2>章</h2>
+        <div class="chips" id="chips" role="group" aria-label="章の選択"></div>
+        <div class="fields">
+          <label class="wide">注釈（章リストの # 以降に出ます）<input type="text" id="fnote" autocomplete="off"></label>
+          <label>x（vmax）<input type="number" id="fx" step="0.5" inputmode="decimal"></label>
+          <label>y（vmax）<input type="number" id="fy" step="0.5" inputmode="decimal"></label>
+          <label>倍率<input type="number" id="fs" step="0.05" min="0.2" max="8" inputmode="decimal"></label>
+          <label class="wide">倍率スライダー<input type="range" id="fsr" min="0.2" max="8" step="0.05"></label>
+        </div>
+        <div class="row">
+          <button type="button" class="btn" id="dup">複製して次に追加</button>
+          <button type="button" class="btn" id="left">← 前へ</button>
+          <button type="button" class="btn" id="right">後へ →</button>
+          <button type="button" class="btn danger" id="del">この章を削除</button>
+        </div>
+      </section>
+
+      <section class="card" aria-label="書き出しの設定">
+        <h2>動きの設定</h2>
+        <div class="fields" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          <label>fly の所要時間（秒）<input type="number" id="dur" step="0.1" min="0.2" value="1.4" inputmode="decimal"></label>
+          <label>途中で引く倍率<input type="number" id="dipv" step="0.05" min="0.05" max="1" value="0.35" inputmode="decimal"></label>
+        </div>
+        <div class="opts" style="margin-top:12px">
+          <label class="chk wide"><input type="checkbox" id="wrap" checked><span>@supports と「視差を減らす」で囲む（非対応・動き控えめの環境では動かさない）</span></label>
+          <label class="chk wide"><input type="checkbox" id="dip0"><span>章0へ戻るときも引く（ページを開いた直後にも1回動きます）</span></label>
+        </div>
+      </section>
+
+      <section class="card" aria-label="書き出し">
+        <h2>書き出し</h2>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" data-tab="list" aria-selected="true">章リスト</button>
+          <button type="button" role="tab" data-tab="fly" aria-selected="false">fly 方式 CSS</button>
+          <button type="button" role="tab" data-tab="scrub" aria-selected="false">スクロール連動 CSS</button>
+        </div>
+        <div data-panel="list">
+          <textarea id="outList" class="short" spellcheck="false" aria-label="章リスト"></textarea>
+          <div class="row">
+            <button type="button" class="btn primary" data-copy="outList">コピー</button>
+            <button type="button" class="btn" id="loadList">この内容を読み込む</button>
+          </div>
+          <p class="note" style="margin:8px 0 0">1行1章で「x y 倍率 # 注釈」。make_camera.py の入力と同じ形式なので、貼り付けて読み込めます。</p>
+        </div>
+        <div data-panel="fly" hidden>
+          <textarea id="outFly" readonly spellcheck="false" aria-label="fly 方式の CSS"></textarea>
+          <div class="row"><button type="button" class="btn primary" data-copy="outFly">コピー</button></div>
+        </div>
+        <div data-panel="scrub" hidden>
+          <textarea id="outScrub" readonly spellcheck="false" aria-label="スクロール連動方式の CSS"></textarea>
+          <div class="row"><button type="button" class="btn primary" data-copy="outScrub">コピー</button></div>
+        </div>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="card note" aria-label="前提">
+        <details>
+          <summary>前提と未確認のこと</summary>
+          <ul>
+            <li>x・y は舞台を動かす量（CSS の translate）、倍率は scale です。画面の中心が見ている場所なので、地図の右を見たいときは x が負になります。</li>
+            <li>vmax はプレビュー枠の長辺の1%で計算しています。本番と同じ縦横比を選ぶと、見え方が近くなります。</li>
+            <li>出力する CSS の形は、プロジェクトの animation-timeline の文書（レシピCと§6.1）に合わせています。</li>
+            <li>スクロール連動方式は章の見出し切り替えを含みません。</li>
+            <li>Wikidot の <code>[[module CSS]]</code> で @property や @container が通るかは未確認です。</li>
+            <li>章を飛ばして一気にスクロールしたときの fly の「引く」動きも、文書どおり未確認です。</li>
+          </ul>
+        </details>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const f = n => String(Math.round(n * 100) / 100);
+  const len = n => { const r = Math.round(n * 100) / 100; return r === 0 ? '0' : r + 'vmax'; };
+  const OV = 0.6;               /* 全体図の表示倍率 */
+  const KEY = 'chapter-camera-editor.v1';
+  const DEFAULT = [
+    { x: 0, y: 0, s: 1, note: '章0 全体' },
+    { x: -12, y: 6, s: 2, note: '章1' },
+    { x: 14, y: -9, s: 3, note: '章2' },
+    { x: 0, y: 0, s: 1, note: '章3' }
+  ];
+  const st = { ch: clone(DEFAULT), sel: 1, mode: 'view', aspect: '9/16', dip: 0.35, dur: 1.4, wrap: true, dip0: false };
+
+  const stage = $('stage'), cam = $('cam'), dip = $('dip'), world = $('world'), frames = $('frames'), vp = $('vp');
+  let playing = false, playToken = 0;
+
+  const unit = () => Math.max(stage.clientWidth, stage.clientHeight) / 100;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const cur = () => st.ch[st.sel];
+
+  /* ---------- persistence ---------- */
+  function valid(j) {
+    return j && Array.isArray(j.ch) && j.ch.length &&
+      j.ch.every(c => [c.x, c.y, c.s].every(Number.isFinite));
+  }
+  function adopt(j) {
+    if (!valid(j)) return false;
+    st.ch = j.ch.map(c => ({ x: c.x, y: c.y, s: clamp(c.s, 0.2, 8), note: String(c.note || '') }));
+    st.sel = clamp(Number.isInteger(j.sel) ? j.sel : 0, 0, st.ch.length - 1);
+    if (['9/16', '16/9', '1/1'].includes(j.aspect)) st.aspect = j.aspect;
+    if (Number.isFinite(j.dip)) st.dip = j.dip;
+    if (Number.isFinite(j.dur)) st.dur = j.dur;
+    if (typeof j.wrap === 'boolean') st.wrap = j.wrap;
+    if (typeof j.dip0 === 'boolean') st.dip0 = j.dip0;
+    return true;
+  }
+  let saveTimer = 0;
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* 保存できない環境では何もしない */ }
+    }, 300);
+  }
+
+  /* ---------- camera ---------- */
+  function setCam(c) {
+    const u = unit();
+    cam.style.translate = (c.x * u) + 'px ' + (c.y * u) + 'px';
+    cam.style.scale = String(c.s);
+  }
+  function label(text) { vp.textContent = text; }
+  function camLabel(i, c) { return '章' + i + '  x ' + f(c.x) + '  y ' + f(c.y) + '  ×' + f(c.s); }
+
+  function drawFrames() {
+    const W = stage.clientWidth, H = stage.clientHeight, u = unit();
+    let html = '', pts = [];
+    st.ch.forEach((c, i) => {
+      const w = W * OV / c.s, h = H * OV / c.s;
+      const cx = W / 2 + OV * (-c.x * u / c.s), cy = H / 2 + OV * (-c.y * u / c.s);
+      pts.push(cx + ',' + cy);
+      html += '<div class="fr' + (i === st.sel ? ' sel' : '') + '" style="left:' + (cx - w / 2) + 'px;top:' + (cy - h / 2) +
+        'px;width:' + w + 'px;height:' + h + 'px"><span>' + i + '</span></div>';
+    });
+    frames.innerHTML = '<svg><polyline points="' + pts.join(' ') + '"/></svg>' + html;
+  }
+
+  function scrubTo(p) {
+    const ch = st.ch, N = ch.length;
+    let c;
+    if (N === 1) c = ch[0];
+    else {
+      const fi = clamp(p, 0, 1) * (N - 1);
+      const i = Math.min(Math.floor(fi), N - 2), t = fi - i, a = ch[i], b = ch[i + 1];
+      c = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, s: a.s + (b.s - a.s) * t };
+      $('scrubInfo').textContent = Math.round(p * 100) + '%';
+      label('進捗 ' + Math.round(p * 100) + '%  章' + f(fi) + '  x ' + f(c.x) + '  y ' + f(c.y) + '  ×' + f(c.s));
+    }
+    cam.style.transition = 'none';
+    setCam(c);
+  }
+
+  function applyView() {
+    if (playing) return;
+    frames.hidden = st.mode !== 'overview';
+    cam.style.transition = 'none';
+    if (st.mode === 'view') { setCam(cur()); label(camLabel(st.sel, cur())); }
+    else if (st.mode === 'overview') {
+      cam.style.translate = '0 0'; cam.style.scale = String(OV);
+      drawFrames(); label('全体図  選択: ' + camLabel(st.sel, cur()));
+    }
+    else if (st.mode === 'fly') { setCam(st.ch[0]); label(camLabel(0, st.ch[0])); }
+    else if (st.mode === 'scrub') { scrubTo(+$('scrub').value / 1000); }
+  }
+
+  /* ---------- fly preview ---------- */
+  function flyTo(i) {
+    const c = st.ch[i], d = st.dur;
+    cam.style.transition = 'translate ' + d + 's ease-in-out, scale ' + d + 's ease-in-out';
+    setCam(c);
+    dip.animate(
+      [{ scale: 1, easing: 'ease-in-out' }, { scale: st.dip, easing: 'ease-in-out' }, { scale: 1 }],
+      { duration: d * 1000 }
+    );
+    label(camLabel(i, c));
+  }
+  function stopPlay() {
+    playToken++; playing = false;
+    $('play').textContent = '▶ 章0から再生';
+    $('playInfo').textContent = '';
+  }
+  async function playFly() {
+    if (playing) { stopPlay(); applyView(); return; }
+    const tk = ++playToken; playing = true;
+    $('play').textContent = '■ 停止';
+    cam.style.transition = 'none'; setCam(st.ch[0]); label(camLabel(0, st.ch[0]));
+    void cam.offsetWidth;
+    await sleep(500);
+    for (let i = 1; i < st.ch.length; i++) {
+      if (tk !== playToken) return;
+      $('playInfo').textContent = '章' + (i - 1) + ' → 章' + i;
+      flyTo(i);
+      await sleep(st.dur * 1000 + 700);
+    }
+    if (tk === playToken) { stopPlay(); $('playInfo').textContent = '再生が終わりました'; }
+  }
+
+  /* ---------- outputs ---------- */
+  const ind = (s, n) => s.split('\n').map(l => l ? ' '.repeat(n) + l : l).join('\n');
+  const pos = c => len(c.x) + ' ' + len(c.y);
+  function wrapCss(inner) {
+    if (!st.wrap) return inner;
+    return '@media (prefers-reduced-motion: no-preference) {\n  @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {\n' +
+      ind(inner, 4) + '\n  }\n}';
+  }
+  function listText() {
+    return st.ch.map(c => {
+      const nums = (f(c.x) + ' ' + f(c.y) + ' ' + f(c.s));
+      return c.note ? nums.padEnd(14) + ' # ' + c.note : nums;
+    }).join('\n');
+  }
+  function flyCss() {
+    const ch = st.ch, N = ch.length, last = N - 1;
+    if (N < 2) return '/* 章が2つ以上あると書き出せます */';
+    const d = f(st.dur);
+    let out = '/* 章の数 ' + N + '、--idx は 0〜' + last + '。構造: .story > .stage（sticky）> .cam > .dip > .world */\n' +
+      '@property --idx { syntax: "<integer>"; inherits: true; initial-value: 0 }\n' +
+      '@keyframes idx { from { --idx: 0 } to { --idx: ' + last + ' } }\n' +
+      '@keyframes dip-a { 50% { scale: ' + f(st.dip) + ' } }\n' +
+      '@keyframes dip-b { 50% { scale: ' + f(st.dip) + ' } }\n\n';
+    let inner = '.story { animation: idx auto linear both; animation-timeline: view(); animation-range: contain 0% contain 100%; }\n' +
+      '.cam { translate: ' + pos(ch[0]) + '; scale: ' + f(ch[0].s) + '; transition: translate ' + d + 's ease-in-out, scale ' + d + 's ease-in-out; }\n' +
+      '.dip { animation-duration: ' + d + 's; animation-timing-function: ease-in-out; }\n';
+    if (st.dip0) inner += '@container style(--idx: 0) { .cam { translate: ' + pos(ch[0]) + '; scale: ' + f(ch[0].s) + ' } .dip { animation-name: dip-b } }\n';
+    for (let i = 1; i <= last; i++) {
+      const c = ch[i];
+      inner += '@container style(--idx: ' + i + ') { .cam { translate: ' + pos(c) + '; scale: ' + f(c.s) + ' } .dip { animation-name: ' + (i % 2 ? 'dip-a' : 'dip-b') + ' } }' +
+        (c.note ? ' /* ' + c.note + ' */' : '') + '\n';
+    }
+    return out + wrapCss(inner.trimEnd());
+  }
+  function scrubCss() {
+    const ch = st.ch, N = ch.length, last = N - 1;
+    if (N < 2) return '/* 章が2つ以上あると書き出せます */';
+    let out = '/* 章の数 ' + N + '。章 i は進捗 i/' + last + '。構造: .story > .stage（sticky）> .world */\n@keyframes cam {\n';
+    ch.forEach((c, i) => {
+      out += '  ' + f(i / last * 100) + '% { translate: ' + pos(c) + '; scale: ' + f(c.s) + ' }' + (c.note ? ' /* ' + c.note + ' */' : '') + '\n';
+    });
+    out += '}\n\n';
+    const inner = '.story { view-timeline: --story block; }\n' +
+      '.stage { position: sticky; top: 0; height: 100svh; overflow: hidden; }\n' +
+      '.world { animation: cam 1ms linear both; animation-timeline: --story; animation-range: contain 0% contain 100%; }';
+    return out + wrapCss(inner);
+  }
+  function renderOutputs() {
+    if (document.activeElement !== $('outList')) $('outList').value = listText();
+    $('outFly').value = flyCss();
+    $('outScrub').value = scrubCss();
+  }
+
+  /* ---------- chapter panel ---------- */
+  function setVal(el, v) { if (document.activeElement !== el) el.value = v; }
+  function renderChips() {
+    $('chips').innerHTML = st.ch.map((c, i) =>
+      '<button type="button" class="chip" data-i="' + i + '" aria-pressed="' + (i === st.sel) + '" aria-label="章' + i + '">' + i + '</button>').join('');
+  }
+  function renderFields() {
+    const c = cur();
+    setVal($('fnote'), c.note); setVal($('fx'), f(c.x)); setVal($('fy'), f(c.y)); setVal($('fs'), f(c.s));
+    $('fsr').value = c.s;
+    $('del').disabled = st.ch.length <= 1;
+    $('left').disabled = st.sel === 0;
+    $('right').disabled = st.sel === st.ch.length - 1;
+  }
+  function renderControls() {
+    $('aspect').value = st.aspect; stage.dataset.aspect = st.aspect;
+    $('dur').value = st.dur; $('dipv').value = st.dip;
+    $('wrap').checked = st.wrap; $('dip0').checked = st.dip0;
+  }
+  function renderAll() { renderChips(); renderFields(); renderOutputs(); applyView(); }
+  function edited() { renderFields(); renderOutputs(); applyView(); save(); }
+
+  /* ---------- pointer: drag / pinch / wheel ---------- */
+  const ptrs = new Map();
+  let prevPinch = null;
+  const editable = () => (st.mode === 'view' || st.mode === 'overview') && !playing;
+
+  function zoomAt(px, py, k) {
+    const c = cur(), r = stage.getBoundingClientRect(), u = unit();
+    const ns = clamp(c.s * k, 0.2, 8), ff = ns / c.s;
+    if (st.mode === 'overview') {
+      c.x *= ff; c.y *= ff;                   /* 枠の中心を動かさずに大きさだけ変える */
+    } else {
+      const tx = c.x * u, ty = c.y * u, ox = px - r.left - r.width / 2, oy = py - r.top - r.height / 2;
+      c.x = (tx + (1 - ff) * (ox - tx)) / u; c.y = (ty + (1 - ff) * (oy - ty)) / u;
+    }
+    c.s = ns;
+  }
+  function pan(dx, dy) {
+    const c = cur(), u = unit();
+    if (st.mode === 'overview') { c.x += -c.s * dx / (OV * u); c.y += -c.s * dy / (OV * u); }
+    else { c.x += dx / u; c.y += dy / u; }
+  }
+  stage.addEventListener('pointerdown', e => {
+    if (!editable()) return;
+    stage.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    prevPinch = null;
+    stage.style.cursor = 'grabbing';
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId) || !editable()) return;
+    const p = ptrs.get(e.pointerId), nx = e.clientX, ny = e.clientY;
+    if (ptrs.size === 1) {
+      pan(nx - p.x, ny - p.y);
+    } else if (ptrs.size === 2) {
+      ptrs.set(e.pointerId, { x: nx, y: ny });
+      const [a, b] = [...ptrs.values()];
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (prevPinch && prevPinch.dist > 0) {
+        zoomAt(mid.x, mid.y, dist / prevPinch.dist);
+        pan(mid.x - prevPinch.mid.x, mid.y - prevPinch.mid.y);
+      }
+      prevPinch = { mid, dist };
+      edited();
+      return;
+    }
+    ptrs.set(e.pointerId, { x: nx, y: ny });
+    edited();
+  });
+  const endPtr = e => {
+    ptrs.delete(e.pointerId); prevPinch = null;
+    if (!ptrs.size) stage.style.cursor = '';
+  };
+  stage.addEventListener('pointerup', endPtr);
+  stage.addEventListener('pointercancel', endPtr);
+  stage.addEventListener('wheel', e => {
+    if (!editable()) return;
+    e.preventDefault();
+    zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
+    edited();
+  }, { passive: false });
+
+  /* ---------- UI wiring ---------- */
+  const HINTS = {
+    view: 'この画面が、読者に見える章の構図です。ドラッグで動かし、ピンチかホイールで拡大縮小します。',
+    overview: '各枠が章ごとのカメラの範囲です。オレンジの枠をドラッグで動かし、ホイールかピンチで大きさを変えます。',
+    fly: '▶ を押すと、章0から順に「引いて寄る」動きで移動します。時間で進みます。',
+    scrub: 'スライダーを動かすと、スクロール量に比例した動きを確かめられます。章どうしを直線で結びます。'
+  };
+  function setMode(m) {
+    stopPlay(); st.mode = m; stage.dataset.mode = m;
+    document.querySelectorAll('[data-mode].seg button, .seg [data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+    $('playRow').hidden = m !== 'fly';
+    $('scrubRow').hidden = m !== 'scrub';
+    $('hint').textContent = HINTS[m];
+    applyView();
+  }
+  document.querySelectorAll('.seg [data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  $('aspect').addEventListener('change', e => { st.aspect = e.target.value; stage.dataset.aspect = st.aspect; stopPlay(); applyView(); save(); });
+  $('play').addEventListener('click', playFly);
+  $('scrub').addEventListener('input', () => scrubTo(+$('scrub').value / 1000));
+  new ResizeObserver(() => applyView()).observe(stage);
+
+  $('chips').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    st.sel = +b.dataset.i; renderChips(); renderFields(); applyView(); save();
+  });
+  $('fnote').addEventListener('input', e => { cur().note = e.target.value; renderOutputs(); save(); });
+  [['fx', 'x'], ['fy', 'y']].forEach(([id, k]) => $(id).addEventListener('input', e => {
+    const v = parseFloat(e.target.value); if (!Number.isFinite(v)) return;
+    cur()[k] = v; applyView(); renderOutputs(); save();
+  }));
+  function setScale(v) {
+    if (!Number.isFinite(v)) return;
+    cur().s = clamp(v, 0.2, 8); applyView(); renderOutputs(); save();
+  }
+  $('fs').addEventListener('input', e => { setScale(parseFloat(e.target.value)); $('fsr').value = cur().s; });
+  $('fsr').addEventListener('input', e => { setScale(parseFloat(e.target.value)); setVal($('fs'), f(cur().s)); });
+
+  $('dup').addEventListener('click', () => {
+    st.ch.splice(st.sel + 1, 0, clone(cur())); st.sel++; renderAll(); save();
+  });
+  $('del').addEventListener('click', () => {
+    if (st.ch.length <= 1) return;
+    st.ch.splice(st.sel, 1); st.sel = Math.min(st.sel, st.ch.length - 1); renderAll(); save();
+  });
+  $('left').addEventListener('click', () => {
+    if (st.sel === 0) return;
+    [st.ch[st.sel - 1], st.ch[st.sel]] = [st.ch[st.sel], st.ch[st.sel - 1]]; st.sel--; renderAll(); save();
+  });
+  $('right').addEventListener('click', () => {
+    if (st.sel >= st.ch.length - 1) return;
+    [st.ch[st.sel + 1], st.ch[st.sel]] = [st.ch[st.sel], st.ch[st.sel + 1]]; st.sel++; renderAll(); save();
+  });
+
+  $('dur').addEventListener('input', e => { const v = parseFloat(e.target.value); if (v > 0) { st.dur = v; renderOutputs(); save(); } });
+  $('dipv').addEventListener('input', e => { const v = parseFloat(e.target.value); if (v > 0 && v <= 1) { st.dip = v; renderOutputs(); save(); } });
+  $('wrap').addEventListener('change', e => { st.wrap = e.target.checked; renderOutputs(); save(); });
+  $('dip0').addEventListener('change', e => { st.dip0 = e.target.checked; renderOutputs(); save(); });
+
+  /* background image */
+  let bgUrl = null;
+  $('bgfile').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0]; if (!file) return;
+    if (bgUrl) URL.revokeObjectURL(bgUrl);
+    bgUrl = URL.createObjectURL(file);
+    world.style.backgroundImage = 'url("' + bgUrl + '")'; world.classList.add('img');
+    say('背景画像を重ねました。');
+  });
+  $('bgclear').addEventListener('click', () => {
+    if (bgUrl) URL.revokeObjectURL(bgUrl); bgUrl = null;
+    world.style.backgroundImage = ''; world.classList.remove('img'); $('bgfile').value = '';
+  });
+
+  /* tabs, copy, import */
+  document.querySelectorAll('.tabs [data-tab]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabs [data-tab]').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+    document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== b.dataset.tab; });
+  }));
+  function say(t) { $('status').textContent = t; }
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    const ta = $(b.dataset.copy);
+    try { await navigator.clipboard.writeText(ta.value); say('コピーしました。'); return; } catch (e) { /* 次の方法へ */ }
+    try { ta.focus(); ta.select(); if (document.execCommand('copy')) { say('コピーしました。'); return; } } catch (e) { /* 次へ */ }
+    say('自動コピーできませんでした。選択した文字を長押ししてコピーしてください。');
+  }));
+  $('loadList').addEventListener('click', () => {
+    const lines = $('outList').value.split(/\r?\n/), out = [], bad = [];
+    const re = /^\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*(?:#\s*(.*))?$/;
+    lines.forEach((ln, i) => {
+      if (!ln.trim() || /^\s*#/.test(ln)) return;
+      const m = re.exec(ln);
+      if (!m) { bad.push(i + 1); return; }
+      out.push({ x: +m[1], y: +m[2], s: clamp(+m[3], 0.2, 8), note: (m[4] || '').trim() });
+    });
+    if (bad.length) { say(bad.join('、') + ' 行目を読めませんでした。「x y 倍率」の順に、空白で区切って書いてください。'); return; }
+    if (!out.length) { say('読み込める章がありません。'); return; }
+    st.ch = out; st.sel = Math.min(st.sel, out.length - 1);
+    $('outList').blur(); renderAll(); save();
+    say(out.length + ' 章を読み込みました。');
+  });
+
+  /* ---------- boot ---------- */
+  function start() {
+    try { adopt(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { /* 初期値のまま */ }
+    renderControls(); renderAll(); setMode('view');
+  }
+  start();
+})();
+</script>
+</body>
+</html>
