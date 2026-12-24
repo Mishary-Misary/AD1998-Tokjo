@@ -138,6 +138,8 @@ current = current + (target - current) * (1 - Math.pow(0.86, elapsed / 16.7));
 
 章ごとに「その場所へ飛ぶ」でよければ、①の最小例の `activate()` の中で、`map.flyTo({ center, zoom })` を呼ぶだけでよい（MapLibre の公式の例 [02](02-references.md) の F）。実装が圧倒的に簡単。連続的な動き（スクロール量に比例）が要るかどうかで選ぶ。
 
+**地図の移動は、まず `flyTo` を選ぶ**（東京事変のようにスクロール量に比例させる必要がなければ）。`flyTo` の速さ・曲線の指定と、CSSの時計との使い分けは [05](05-animation-timeline.md) の§6。
+
 ## 4. CSSのスクロール連動を、HTMLで使う（⑤）
 
 [03](03-wikidot-css-only.md) と同じCSSがそのまま使え、JavaScript は「対応していない環境用の代替」に回せる。

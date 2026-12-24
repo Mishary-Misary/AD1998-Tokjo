@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CSSだけの fly-to（最小例）</title>
+<style>
+body{margin:0;font:16px/1.8 system-ui,sans-serif}
+.story{position:relative}
+.stage{position:sticky;top:0;height:100svh;overflow:hidden;background:#dfe8ee}
+.stage+.ch{margin-top:-100svh}
+.ch{height:100svh;display:flex;align-items:flex-end;padding:1rem;box-sizing:border-box;position:relative}
+.card{background:#fffc;padding:.6rem 1rem;border-radius:.5rem}
+/* 舞台：4つの地点（点）が散らばった大きな世界 */
+.cam{position:absolute;inset:0;transform-origin:50% 50%}
+.dip{position:absolute;inset:0;transform-origin:50% 50%}
+.world{position:absolute;left:50%;top:50%;width:200vmax;height:200vmax;margin:-100vmax 0 0 -100vmax;
+  background:repeating-linear-gradient(0deg,#0001 0 1px,transparent 1px 8vmax),repeating-linear-gradient(90deg,#0001 0 1px,transparent 1px 8vmax)}
+.pin{position:absolute;width:6vmax;height:6vmax;border-radius:50%;background:#c33;color:#fff;display:grid;place-items:center;font-weight:700;transform:translate(-50%,-50%)}
+.p0{left:50%;top:50%}.p1{left:62%;top:42%}.p2{left:38%;top:62%}.p3{left:58%;top:60%}
+/* 基本形：動きなしでも読める（全地点が見える大きさ） */
+.cam{scale:.5}
+
+@media (prefers-reduced-motion:no-preference){
+@supports ((animation-timeline:view()) and (container-type:normal)){
+  @property --idx{syntax:"<integer>";inherits:true;initial-value:0}
+  @keyframes idx{from{--idx:0}to{--idx:3}}
+  .story{animation:idx auto linear both;animation-timeline:view();animation-range:contain 0% contain 100%}
+
+  .cam{transition:translate 1.4s ease-in-out,scale 1.4s ease-in-out}
+  .dip{animation-duration:1.4s;animation-timing-function:ease-in-out}
+  @keyframes dip-a{50%{scale:.35}}
+  @keyframes dip-b{50%{scale:.35}}
+
+  /* 章ごとの行き先（中心にしたい点、倍率） */
+  @container style(--idx:0){.cam{translate:0 0;scale:2}.dip{animation-name:dip-b}}
+  @container style(--idx:1){.cam{translate:-12vmax 8vmax;scale:2.4}.dip{animation-name:dip-a}}
+  @container style(--idx:2){.cam{translate:12vmax -12vmax;scale:2.4}.dip{animation-name:dip-b}}
+  @container style(--idx:3){.cam{translate:-8vmax -10vmax;scale:3}.dip{animation-name:dip-a}}
+}}
+</style></head>
+<body>
+<div class="story">
+  <div class="stage"><div class="cam"><div class="dip"><div class="world">
+    <div class="pin p0">0</div><div class="pin p1">1</div><div class="pin p2">2</div><div class="pin p3">3</div>
+  </div></div></div></div>
+  <section class="ch"><div class="card"><b>章0</b> 地点0。スクロールして章を切り替えると、地図が引いて、動いて、寄る（時間で進む）。</div></section>
+  <section class="ch"><div class="card"><b>章1</b> 地点1へ飛ぶ。途中でスクロールを止めても、動きは最後まで進む。</div></section>
+  <section class="ch"><div class="card"><b>章2</b> 地点2へ飛ぶ。途中でスクロールを止めても、動きは最後まで進む。</div></section>
+  <section class="ch"><div class="card"><b>章3</b> 地点3へ飛ぶ。途中でスクロールを止めても、動きは最後まで進む。</div></section>
+</div>
+</body></html>

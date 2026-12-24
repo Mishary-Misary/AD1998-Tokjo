@@ -19,6 +19,8 @@
 | [02-references.md](02-references.md) | 参考資料集（歴史、実装解説、ライブラリ、仕様、対応状況、地図、アクセシビリティ） | 一次資料に当たりたい |
 | [03-wikidot-css-only.md](03-wikidot-css-only.md) | Wikidot・CSS完結の実装手順。最小例つき | SCP財団Wikiに載せたい |
 | [04-html-js.md](04-html-js.md) | HTML（JavaScript併用）の実装手順。最小例つき | 自前のページ・地図で作りたい |
+| [05-animation-timeline.md](05-animation-timeline.md) | `animation-timeline` の使い方。時計の種類、範囲、レシピ、地図の移動（`flyTo`）との使い分け、CSSだけの fly-to | 「スクロールで動く」CSSの中身が知りたい |
+| [06-animation-ideas.md](06-animation-ideas.md) | 演出アイデアのカタログ（地図・文字・図・時間・雰囲気）。実装コードは扱わない | どんな動きがあるか、作品に何が向くか見たい |
 | [07-camera-editor.md](07-camera-editor.md) | カメラ位置エディタの使い方と、書き出されるCSSの仕組み（`animation-timeline`、`@property`、スタイルクエリ、`transition`） | 章ごとの構図をドラッグで決めたい。CSSがなぜ動くのか知りたい |
 
 どちらで作るか迷ったら、次の表で選ぶ。
@@ -40,6 +42,9 @@
 | [examples/wikidot-minimal.txt](examples/wikidot-minimal.txt) | Wikidotに貼れる最小のソース（4章、CSSだけ） |
 | [examples/01-css-only.html](examples/01-css-only.html) | 上のソースを、ブラウザで確かめられる形に変換したもの（生成物） |
 | [examples/02-html-js.html](examples/02-html-js.html) | HTML + JavaScript の最小例（ライブラリなし） |
+| [examples/03-animation-timeline.html](examples/03-animation-timeline.html) | `animation-timeline` のレシピ集（読み進めバー、カードの出現、章に合わせた点灯） |
+| [examples/04-css-flyto.html](examples/04-css-flyto.html) | CSSだけの fly-to（引いて・動いて・寄る）。章が切り替わると時間で進む |
+| [examples/tools/make_camera.py](examples/tools/make_camera.py) | 章のリストから、カメラ移動のCSSを作る（fly-to方式と、スクロール連動方式。章の増減に対応） |
 | [examples/tools/make_keyframes.py](examples/tools/make_keyframes.py) | 章の数と構図から keyframes を作る |
 | [examples/tools/wikidot_to_html.py](examples/tools/wikidot_to_html.py) | `wikidot-minimal.txt` を簡易変換して `01-css-only.html` を作る |
 | [examples/tools/camera-editor.html](examples/tools/camera-editor.html) | 章ごとのカメラ位置（x・y・倍率）をドラッグで決め、CSSと章リストを書き出す（単体で動く。[07](07-camera-editor.md)） |
@@ -48,6 +53,7 @@
 
 ## 確かめた範囲
 
+- `examples/03-animation-timeline.html` と `examples/04-css-flyto.html` も同じ条件（Chromium 158）で確かめた。詳細は [05](05-animation-timeline.md) の§9。
 - 最小例2つは、Chromium（Playwright）で、スマホ幅（390×780）、章ごとのスクロール、「視差を減らす」設定の有無を確かめた。
 - カメラ位置エディタと、その書き出しCSSも、Chromium（Playwright）で確かめた。範囲は [07 の§8](07-camera-editor.md)。
 - Safari、Firefox、実機のiPhone、本物のWikidotでは確かめていない。該当する記述には「未確認」と書いてある。
