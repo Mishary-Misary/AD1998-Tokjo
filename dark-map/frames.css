@@ -1,0 +1,71 @@
+/* 表示範囲モック（frames.html）専用。基本の見た目は style.css */
+#fpanel {
+  position: fixed; z-index: 4; top: 12px; right: 56px; width: 330px; max-height: calc(100vh - 24px); overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); font-size: 12px;
+}
+#fpanel:not([open]) { width: auto; }
+#fpanel summary { cursor: pointer; padding: 10px 12px; font-size: 14px; font-weight: bold; letter-spacing: 0.04em; list-style: none; }
+#fpanel summary::-webkit-details-marker { display: none; }
+#fpanel summary::after { content: "▾"; float: right; color: var(--muted); }
+#fpanel:not([open]) summary::after { content: "▸"; }
+#fpanel h3 { margin: 14px 0 6px; font-size: 11px; font-weight: normal; color: var(--muted); letter-spacing: 0.06em; border-top: 1px solid var(--line); padding-top: 10px; }
+#fpanel .row { margin-top: 10px; }
+#fpanel select, #fpanel input[type="text"], #fpanel input[type="number"], #fpanel textarea {
+  font: inherit; color: var(--text); background: #121922; border: 1px solid var(--line); padding: 5px 6px; max-width: 100%;
+}
+#fpanel select { width: 100%; margin-top: 4px; }
+#fpanel input[type="number"] { width: 64px; text-align: right; }
+#fpanel button {
+  font: inherit; font-size: 12px; color: var(--text); background: #121922; border: 1px solid var(--line); padding: 6px 8px; cursor: pointer;
+}
+#fpanel button:hover { border-color: var(--accent); }
+.hint { margin-top: 8px; color: var(--muted); line-height: 1.7; font-size: 11px; }
+.hint b { color: var(--text); font-weight: normal; border-bottom: 1px dashed var(--accent); }
+
+/* 枠：この中が記事に出る範囲。外側を暗くする */
+#frame {
+  position: fixed; z-index: 2; pointer-events: none; border: 1.5px solid var(--accent);
+  box-shadow: 0 0 0 9999px rgba(3, 5, 8, 0.5);
+}
+#frame-label { position: absolute; left: 0; top: -20px; font-size: 11px; font-family: var(--mono); color: var(--accent); white-space: nowrap; text-shadow: 0 0 3px #000; }
+#frame::before, #frame::after { content: ""; position: absolute; background: rgba(111, 168, 255, 0.35); }
+#frame::before { left: 50%; top: 0; bottom: 0; width: 1px; }
+#frame::after { top: 50%; left: 0; right: 0; height: 1px; }
+
+/* 読み取り欄 */
+.readout { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin-top: 10px; padding: 8px 10px; background: #0b1117; border: 1px solid var(--line); line-height: 1.6; }
+.readout dt { color: var(--muted); }
+.readout dd { font-family: var(--mono); font-size: 11.5px; word-break: break-all; }
+.readout dd.wide { grid-column: 1 / -1; }
+.verdict { grid-column: 1 / -1; margin-top: 4px; padding: 6px 8px; border-left: 3px solid var(--accent); background: #101923; font-size: 12px; line-height: 1.7; }
+.verdict.crop { border-left-color: #ff9a4a; }
+.verdict.bad { border-left-color: #ff4a5c; }
+.verdict small { display: block; color: var(--muted); font-size: 11px; }
+
+.register { display: flex; gap: 6px; margin-top: 10px; }
+.register input { flex: 1; min-width: 0; }
+
+#scenes { list-style: none; }
+#scenes li { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid #1a232d; }
+#scenes li .nm { cursor: pointer; }
+#scenes li .nm:hover { color: var(--accent); }
+#scenes li .sub { grid-column: 1 / -1; color: var(--muted); font-size: 11px; font-family: var(--mono); }
+#scenes li button { padding: 2px 6px; font-size: 11px; }
+.badge { display: inline-block; font-size: 10.5px; padding: 1px 6px; margin-left: 6px; border: 1px solid; vertical-align: 1px; }
+.badge.win { color: #7fe0a8; border-color: #3c7a58; }
+.badge.crop { color: #ff9a4a; border-color: #8a5424; }
+.empty { color: var(--muted); padding: 6px 0; }
+
+.toggles2 label, .params label { display: block; line-height: 2.1; cursor: pointer; }
+.toggles2 input { accent-color: var(--accent); margin-right: 4px; vertical-align: -2px; }
+.params label { display: flex; justify-content: space-between; align-items: center; }
+.io-buttons { display: grid; grid-template-columns: repeat(4, auto); gap: 4px; }
+#io { width: 100%; margin-top: 8px; font-family: var(--mono); font-size: 11px; white-space: pre; }
+
+/* 地図上のラベル（MapLibre の Marker） */
+.fm-label { font-size: 11px; font-family: var(--mono); padding: 1px 4px; background: rgba(7, 10, 15, 0.8); border: 1px solid currentColor; white-space: nowrap; pointer-events: none; }
+
+@media (max-width: 1000px) {
+  #fpanel { top: auto; bottom: 28px; right: 12px; left: 12px; width: auto; max-height: 46vh; }
+  #panel { display: none; }
+}

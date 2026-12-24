@@ -8,6 +8,7 @@ SCP財団Wiki日本語版の二次創作「1998年」カノン、とくに Tokjo
 | --- | --- | --- |
 | [tokyo-incident-map/](tokyo-incident-map/) | 東京事変の災害拡散を、スクロール地図で表現する | `/tokyo-incident-map/` |
 | [dark-map/](dark-map/) | 国土地理院ベクトルタイルのダーク地図（ズーム・移動つき。災害の表示なし） | `/dark-map/` |
+| [dark-map/frames.html](dark-map/frames.html) | 表示範囲モック（記事に出す範囲を決め、必要な窓・詳細地図を判定する作業用） | `/dark-map/frames.html` |
 | [scrollytelling/](scrollytelling/) | スクロールテリングの資料室（ノウハウ、参考資料集、Wikidot・CSS編、HTML編、最小例） | なし（GitHub上で読む） |
 
 公開ページの一覧は、ルートの `index.html` に載せる。

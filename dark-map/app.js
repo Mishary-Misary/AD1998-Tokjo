@@ -23,6 +23,7 @@
     pitchWithRotate: false,
     attributionControl: { compact: false },
   });
+  window.darkMap = map; // frames.html（範囲モック）が使う
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
   map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");

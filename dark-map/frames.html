@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>表示範囲モックアップ（関東ダークマップ）</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="frames.css">
+</head>
+<body>
+  <div id="map" aria-label="関東地方のダーク地図"></div>
+
+  <details id="panel" open>
+    <summary>範囲モック</summary>
+    <div class="panel-body">
+      <div class="presets" role="group" aria-label="表示範囲">
+        <button type="button" data-preset="japan">日本</button>
+        <button type="button" data-preset="kanto">関東</button>
+        <button type="button" data-preset="wards">23区</button>
+        <button type="button" data-preset="center">都心</button>
+      </div>
+      <fieldset class="toggles">
+        <legend>表示</legend>
+        <label><input type="checkbox" id="t-labels" checked> 地名</label>
+        <label><input type="checkbox" data-layers="boundary-muni,boundary-pref" checked> 行政界</label>
+        <label><input type="checkbox" data-layers="rail-jr,rail-other" checked> 鉄道</label>
+        <label><input type="checkbox" data-layers="road-highway,road-main,road-minor" checked> 道路</label>
+        <label><input type="checkbox" data-layers="river"  checked> 河川</label>
+      </fieldset>
+      <ul class="legend">
+        <li><i class="k-pref"></i>都道府県界</li>
+        <li><i class="k-muni"></i>市区町村界</li>
+        <li><i class="k-jr"></i>JR線</li>
+        <li><i class="k-rail"></i>私鉄・地下鉄</li>
+        <li><i class="k-highway"></i>高速道路</li>
+        <li><i class="k-road"></i>国道・主要道路</li>
+      </ul>
+      <p class="help">ドラッグで移動、ホイール・ピンチ・ダブルクリックで拡大縮小、矢印キーと +/- も使えます。</p>
+    </div>
+  </details>
+
+
+  <div id="frame" aria-hidden="true"><span id="frame-label"></span></div>
+
+  <details id="fpanel" open>
+    <summary>記事の表示範囲</summary>
+    <div class="panel-body">
+      <div class="row">
+        <label>記事の地図の表示サイズ
+          <select id="f-size">
+            <option value="pc">PC 720×480</option>
+            <option value="wide">横長 960×540</option>
+            <option value="phone">スマホ 360×480</option>
+            <option value="square">正方形 600×600</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint">地図を動かして、<b>枠の中</b>が記事に出したい範囲になるよう合わせる。枠の外は、記事には出ない。</p>
+
+      <dl class="readout" id="readout"></dl>
+
+      <div class="register">
+        <input type="text" id="f-name" placeholder="場面の名前（例：事変の起点）">
+        <button type="button" id="f-add">この枠を場面に登録</button>
+      </div>
+
+      <h3>登録した場面</h3>
+      <ul id="scenes"></ul>
+
+      <h3>表示</h3>
+      <div class="toggles2">
+        <label><input type="checkbox" id="s-win" checked> 窓の範囲</label>
+        <label><input type="checkbox" id="s-scene" checked> 場面の範囲</label>
+        <label><input type="checkbox" id="s-crop" checked> 切り出し範囲</label>
+      </div>
+
+      <h3>判定の目安（変えられる）</h3>
+      <div class="params">
+        <label>粗さの許容(px) <input type="number" id="p-accept" min="0.5" max="4" step="0.25"></label>
+        <label>切り出しの誤差(px) <input type="number" id="p-crop" min="0.25" max="2" step="0.25"></label>
+        <label>切り出しの余白(%) <input type="number" id="p-margin" min="0" max="50" step="2"></label>
+      </div>
+
+      <h3>書き出し</h3>
+      <div class="io-buttons">
+        <button type="button" id="io-md">表（md）</button>
+        <button type="button" id="io-json">JSON</button>
+        <button type="button" id="io-load">JSONを読み込む</button>
+        <button type="button" id="io-clear">全部消す</button>
+      </div>
+      <textarea id="io" rows="6" spellcheck="false" placeholder="ここに書き出される。コピーして使う。JSONを貼って「読み込む」もできる。"></textarea>
+    </div>
+  </details>
+
+  <div id="status"><span id="st-center">—</span><span id="st-cursor"></span></div>
+  <div id="notice" hidden></div>
+
+  <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js"></script>
+  <script src="map-style.js"></script>
+  <script src="places.js"></script>
+  <script src="app.js"></script>
+  <script src="frame-calc.js"></script>
+  <script src="frames.js"></script>
+</body>
+</html>
