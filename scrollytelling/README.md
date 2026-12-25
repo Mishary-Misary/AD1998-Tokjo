@@ -22,6 +22,7 @@
 | [05-animation-timeline.md](05-animation-timeline.md) | `animation-timeline` の使い方。時計の種類、範囲、レシピ、地図の移動（`flyTo`）との使い分け、CSSだけの fly-to | 「スクロールで動く」CSSの中身が知りたい |
 | [06-animation-ideas.md](06-animation-ideas.md) | 演出アイデアのカタログ（地図・文字・図・時間・雰囲気）。実装コードは扱わない | どんな動きがあるか、作品に何が向くか見たい |
 | [07-camera-editor.md](07-camera-editor.md) | カメラ位置エディタの使い方と、書き出されるCSSの仕組み（`animation-timeline`、`@property`、スタイルクエリ、`transition`） | 章ごとの構図をドラッグで決めたい。CSSがなぜ動くのか知りたい |
+| [08-implementation.md](08-implementation.md) | 実装方式の選び方、CSSだけの演出5案、公開コードのある案、落とし穴、読み方を比べた研究 | どう実装するか決めたい。Wikidotで新しい演出を足したい |
 
 どちらで作るか迷ったら、次の表で選ぶ。
 
@@ -44,6 +45,8 @@
 | [examples/02-html-js.html](examples/02-html-js.html) | HTML + JavaScript の最小例（ライブラリなし） |
 | [examples/03-animation-timeline.html](examples/03-animation-timeline.html) | `animation-timeline` のレシピ集（読み進めバー、カードの出現、章に合わせた点灯） |
 | [examples/04-css-flyto.html](examples/04-css-flyto.html) | CSSだけの fly-to（引いて・動いて・寄る）。章が切り替わると時間で進む |
+| [examples/05-css-scroll-ideas.html](examples/05-css-scroll-ideas.html) | CSSだけの演出5案（カウントアップ、経路、コマ送り、前後比較、黒塗り開示） |
+| [examples/wikidot-scroll-ideas.txt](examples/wikidot-scroll-ideas.txt) | 上の5案のWikidot用ソース（実機は未確認） |
 | [examples/tools/make_camera.py](examples/tools/make_camera.py) | 章のリストから、カメラ移動のCSSを作る（fly-to方式と、スクロール連動方式。章の増減に対応） |
 | [examples/tools/make_keyframes.py](examples/tools/make_keyframes.py) | 章の数と構図から keyframes を作る |
 | [examples/tools/wikidot_to_html.py](examples/tools/wikidot_to_html.py) | `wikidot-minimal.txt` を簡易変換して `01-css-only.html` を作る |
@@ -54,6 +57,7 @@
 ## 確かめた範囲
 
 - `examples/03-animation-timeline.html` と `examples/04-css-flyto.html` も同じ条件（Chromium 158）で確かめた。詳細は [05](05-animation-timeline.md) の§9。
+- `examples/05-css-scroll-ideas.html` は、Chromium 159（Playwright、390×780）で確かめた。
 - 最小例2つは、Chromium（Playwright）で、スマホ幅（390×780）、章ごとのスクロール、「視差を減らす」設定の有無を確かめた。
 - カメラ位置エディタと、その書き出しCSSも、Chromium（Playwright）で確かめた。範囲は [07 の§8](07-camera-editor.md)。
 - Safari、Firefox、実機のiPhone、本物のWikidotでは確かめていない。該当する記述には「未確認」と書いてある。
