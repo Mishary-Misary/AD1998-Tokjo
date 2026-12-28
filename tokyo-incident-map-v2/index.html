@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>東京事変 災害拡散の記録（2017–2043）</title>
+  <script>
+    // 保存した配色を、描画の前に当てる
+    try { const t = localStorage.getItem("tim-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#story">本文へ移動</a>
+  <div id="map" role="region" aria-label="事象の分布図"></div>
+
+  <section id="status" aria-labelledby="status-title">
+    <h2 id="status-title" class="sr-only">この時点の状況</h2>
+    <p class="when"><strong id="hud-time">—</strong></p>
+    <p class="total"><strong id="hud-count">0</strong><span class="unit">件</span><small>崩壊事象の累計（模式値）</small></p>
+    <dl>
+      <div><dt>範囲</dt><dd id="hud-area"></dd></div>
+      <div><dt>直近</dt><dd id="hud-rate">—</dd></div>
+      <div><dt>観測網</dt><dd><span class="badge" id="hud-status"></span></dd></div>
+    </dl>
+  </section>
+
+  <nav id="timeline" aria-label="章の移動">
+    <ol id="parts"></ol>
+    <div class="bar">
+      <button type="button" id="prev" class="btn icon" aria-label="前の章">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button type="button" id="toc-open" class="btn toc-btn" aria-haspopup="dialog">
+        <span class="sr-only">目次を開く。現在は</span>
+        <span id="toc-label"></span><span id="toc-pos"></span>
+      </button>
+      <button type="button" id="next" class="btn icon" aria-label="次の章">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+      <button type="button" id="legend-toggle" class="btn" aria-expanded="false" aria-controls="legend">凡例</button>
+      <button type="button" id="view-open" class="btn" aria-haspopup="dialog">表示</button>
+    </div>
+  </nav>
+
+  <aside id="legend" aria-label="凡例" hidden></aside>
+
+  <main id="story" tabindex="-1"></main>
+  <footer id="credits"></footer>
+
+  <dialog id="toc" aria-labelledby="toc-title">
+    <form method="dialog" class="dialog-head">
+      <h2 id="toc-title">目次</h2>
+      <button class="btn">閉じる</button>
+    </form>
+    <div id="toc-list"></div>
+  </dialog>
+
+  <dialog id="view" aria-labelledby="view-title">
+    <form method="dialog" class="dialog-head">
+      <h2 id="view-title">表示の設定</h2>
+      <button class="btn">閉じる</button>
+    </form>
+    <fieldset>
+      <legend>配色</legend>
+      <label><input type="radio" name="theme" value="auto"> 端末の設定に合わせる</label>
+      <label><input type="radio" name="theme" value="light"> ライト</label>
+      <label><input type="radio" name="theme" value="dark"> ダーク</label>
+    </fieldset>
+    <fieldset>
+      <legend>動き</legend>
+      <label><input type="checkbox" id="still"> 点滅、波、地図の移動を止める</label>
+    </fieldset>
+  </dialog>
+
+  <div id="notice" role="status" hidden><span id="notice-text"></span><button type="button" class="btn" id="retry" hidden>再読み込み</button></div>
+  <div id="live" class="sr-only" aria-live="polite"></div>
+  <noscript><p class="noscript">このページは、JavaScript を有効にすると表示されます。</p></noscript>
+  <pre id="debug" hidden></pre>
+
+  <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js"></script>
+  <!-- 章の本文、地形、拡散モデルは元の地図と共有する -->
+  <script src="../tokyo-incident-map/data/terrain.js"></script>
+  <script src="../tokyo-incident-map/data/story.js"></script>
+  <script src="map-style.js"></script>
+  <script src="../tokyo-incident-map/model.js"></script>
+  <script src="points-layer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
