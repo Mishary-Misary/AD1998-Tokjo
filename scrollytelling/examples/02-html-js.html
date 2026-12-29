@@ -7,25 +7,28 @@
 <link rel="stylesheet" href="common.css">
 <style>
   /* 章の番号（data-ch）ごとに、カメラ・地点・進行バーを決める。補間は transition に任せる */
-  .m{opacity:0}
-  .map{left:-328.8%; top:-311.1%; width:700%; height:700%}
-  [data-ch="1"] .map{left:-340.1%; top:-297.1%}
-  [data-ch="2"] .map{left:-34.7%; top:-38.7%; width:190%; height:190%}
-  [data-ch="3"] .map{left:-300.8%; top:-324.5%}
-  [data-ch="0"] .m0, [data-ch="1"] .m1, [data-ch="2"] .m2, [data-ch="3"] .m3{opacity:1}
+  .stage[data-ch] .map{left:-250.22%; top:-136.08%; width:466.67%; height:466.67%}
+  .stage[data-ch="1"] .map{left:-261.54%; top:-122.08%}
+  .stage[data-ch="2"] .map{left:-20.5%; top:0; width:138%; height:138%}
+  .stage[data-ch="3"] .map{left:-222.18%; top:-149.5%}
+  .stage[data-ch] .m{opacity:0}
+  .stage[data-ch] .s{display:inline}
+  .stage[data-ch] :is(.hibiya,.akiba)>span{display:block}
+  .stage[data-ch="0"] .m0, .stage[data-ch="1"] .m1, .stage[data-ch="2"] .m2, .stage[data-ch="3"] .m3{opacity:1}
+  /* 引いた章2は23区の範囲と遠くの地名、寄った章は細い線と近くの地名 */
+  .stage[data-ch]:not([data-ch="2"]) .map::before, .stage[data-ch]:not([data-ch="2"]) .cn{opacity:1}
+  .stage[data-ch]:not([data-ch="2"]) .map::after, .stage[data-ch]:not([data-ch="2"]) .cf{opacity:0}
   [data-ch="1"] .progress{transform:scaleX(.5)}
   [data-ch="2"] .progress{transform:scaleX(.75)}
   [data-ch="3"] .progress{transform:scaleX(1)}
 
   /* JavaScript が動かないときは data-ch が付かない。全地点を見せた静止図にする */
-  .stage:not([data-ch]) .map{left:-218.5%; top:-204.2%; width:500%; height:500%}
-  .stage:not([data-ch]) .m{opacity:1}
   .stage:not([data-ch]) :is(.progress,.ticks){display:none}
 
   @media (prefers-reduced-motion:no-preference){
     .map{transition:left .3s cubic-bezier(0,0,.38,.9), top .3s cubic-bezier(0,0,.38,.9),
       width .3s cubic-bezier(0,0,.38,.9), height .3s cubic-bezier(0,0,.38,.9)}
-    .m,.progress{transition:opacity .2s, transform .3s cubic-bezier(0,0,.38,.9)}
+    .map::before,.map::after,.c,.m,.progress{transition:opacity .2s, transform .3s cubic-bezier(0,0,.38,.9)}
   }
 </style>
 </head>
@@ -37,10 +40,12 @@
 <main class="story">
   <div class="stage" id="stage" role="img" aria-label="東京の地図。読んでいる章の地点へ移動する">
     <div class="world"><div class="map">
+      <div class="c cn"><div class="q shinjuku"><span class="n">新宿</span></div><div class="q ueno"><span class="n">上野</span></div><div class="q shinagawa"><span class="n">品川</span></div></div>
+      <div class="c cf"><div class="q stm"><span class="n">埼玉県</span></div><div class="q kawagoe"><span class="n">川越</span></div><div class="q tokorozawa"><span class="n">所沢</span></div><div class="q hachioji"><span class="n">八王子</span></div><div class="q machida"><span class="n">町田</span></div><div class="q kng"><span class="n">神奈川県</span></div><div class="q kawasaki"><span class="n">川崎</span></div><div class="q yokohama"><span class="n">横浜</span></div><div class="q bayf"><span class="n">東京湾</span></div></div>
       <div class="m m0"><div class="p l otemachi"><span>大手町</span></div><div class="p l hibiya"><span>日比谷</span></div></div>
-      <div class="m m1"><div class="p asakusa"><span>浅草</span></div><div class="p akiba"><span>秋葉原</span></div></div>
-      <div class="m m2"><div class="p tachikawa"><span>立川</span></div><div class="p saitama"><span>さいたま</span></div></div>
-      <div class="m m3"><div class="p shibuya"><span>渋谷</span></div></div>
+      <div class="m m1"><div class="p asakusa"><span>浅草<span class="s">区画置換</span></span></div><div class="p akiba"><span>秋葉原<span class="s">区画置換</span></span></div></div>
+      <div class="m m2"><div class="q ku"><span class="n danger">23区（崩壊域）</span></div><div class="p tachikawa"><span>立川<span class="s">移転先</span></span></div><div class="p saitama"><span>さいたま<span class="s">移転先</span></span></div></div>
+      <div class="m m3"><div class="p shibuya"><span>渋谷<span class="s">上空にビル群</span></span></div></div>
     </div></div>
     <div class="progress"></div><div class="ticks"></div>
   </div>
@@ -79,7 +84,7 @@
 </main>
 <footer class="credit">
   <p>原典：<a href="https://scp-jp.wikidot.com/tokyo-incidents">「東京事変」</a>（Ryu JP）。オルタナ：<a href="https://pseudo-scp-jp.wikidot.com/1998-tokyo-jihen-alternative">「東京事変・オルタナティヴ - 1998年」</a>。CC BY-SA 3.0。</p>
-  <p>地図：地球地図日本（国土地理院）と、国土数値情報（行政区域、国土交通省）を smartnews-smri が簡略化したものを加工。現在の地形で、作中の状態ではない。</p>
+  <p>地図：国土地理院最適化ベクトルタイル（試験公開）と地球地図日本（国土地理院）を加工して作成。23区の外周は、国土数値情報（行政区域、国土交通省）を smartnews-smri が簡略化したものを加工。現在の地形で、作中の状態ではない。</p>
 </footer>
 <script>
 (() => {

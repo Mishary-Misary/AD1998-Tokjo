@@ -55,8 +55,8 @@ stage.dataset.ch = i;
 JavaScript は章の番号を書くだけで、構図・地点・進行バーは CSS が決める。
 
 ```css
-[data-ch="1"] .map { left: -340.1%; top: -297.1%; width: 700%; height: 700%; }
-[data-ch="1"] .m1  { opacity: 1; }
+.stage[data-ch="1"] .map { left: -261.54%; top: -122.08%; width: 466.67%; height: 466.67%; }
+.stage[data-ch="1"] .m1  { opacity: 1; }
 ```
 
 数字の作り方は [03 の§4](03-wikidot-css-only.md)。`data-ch` が付かない（JavaScript が動かない）時は、全地点を見せた静止図になる。

@@ -22,7 +22,7 @@
 
 02〜04 は、見た目を [common.css](examples/common.css) で共有する。各ファイルに残るのは、その回の技法だけ。
 
-道具は [examples/tools/](examples/tools/)。[camera-editor.html](examples/tools/camera-editor.html)（構図をドラッグで決める）、`make_camera.py` と `make_keyframes.py`（章の構図から CSS を作る）、`make_map.py`（見本の地図を作る）、`wikidot_to_html.py`（簡易変換）。
+道具は [examples/tools/](examples/tools/)。[camera-editor.html](examples/tools/camera-editor.html)（構図をドラッグで決める）、`make_camera.py` と `make_keyframes.py`（章の構図から CSS を作る）、`make_map.py`（[svgkit](../Japan_map_svg/svgkit/) の出力から見本の地図を作る）、`wikidot_to_html.py`（簡易変換）。
 
 ## 文書
 
@@ -40,6 +40,7 @@
 ## 確かめた範囲
 
 - 確かめたのは Chromium だけ。
+- 地図を3層にしたので、以前より重い。CPUを絞った測定で、ときどきコマが遅れる（[03 の§8](03-wikidot-css-only.md)）。
 - **本物の Wikidot、Safari、Firefox、実機のスマホは未確認。**
 
 `scrollytelling/index.html` は、旧URLから地図へ飛ばす転送ページなので消さない。
