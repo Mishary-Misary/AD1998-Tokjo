@@ -1,0 +1,75 @@
+/* HTML の見本が共有する見た目。値は「統合UIデザイン仕様」のトークン。
+   余白と寸法は4の倍数、太さは400と600、影は使わない。 */
+:root{
+  --bg:#FFFFFF; --surface:#F4F5F7; --selected:#E6F0FB; --text:#1A1D21; --sub:#4A515C;
+  --primary:#0B5CAD; --line:#D9DDE3; --map:url("map-light.svg");
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#121417; --surface:#1D2025; --selected:#1E2F47; --text:#ECEEF2; --sub:#B4BAC4;
+    --primary:#8AB8F5; --line:#363B43; --map:url("map-dark.svg");
+  }
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--bg); color:var(--text); line-height:1.75;
+  font-family:system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif}
+h1,h2,p{margin:0}
+a{color:var(--primary)}
+:focus-visible{outline:2px solid var(--primary); outline-offset:2px}
+
+.head,.credit{max-width:60rem; margin:0 auto; padding:16px}
+.head h1{font-size:1.5rem; font-weight:600; line-height:1.33}
+.head p{font-size:.875rem; color:var(--sub)}
+.credit{font-size:.75rem; line-height:1.6; color:var(--sub)}
+
+/* 本文 */
+.story{position:relative; max-width:60rem; margin:0 auto}
+.ch{padding:24px 16px; background:var(--bg); border-bottom:1px solid var(--line)}
+.text{max-width:40rem; margin:0 auto}
+.meta{font-size:.875rem; color:var(--sub); font-variant-numeric:tabular-nums}
+.tag{display:inline-block; margin-left:8px; padding:0 8px; border:1px solid var(--line); border-radius:4px;
+  background:var(--surface); font-size:.75rem; line-height:1.375rem; white-space:nowrap}
+.title{margin:4px 0 8px; font-size:1.25rem; font-weight:600; line-height:1.4}
+.place{margin-top:8px; font-size:.875rem; color:var(--sub)}
+
+/* 地図。.world は舞台の中心に置く正方形で、その中の .map の位置と大きさがカメラ */
+.stage{position:relative; height:22rem; overflow:hidden; background:var(--line); border-bottom:1px solid var(--line)}
+.world{position:absolute; left:50%; top:50%; width:max(100%,55svh); aspect-ratio:1;
+  margin:calc(max(100%,55svh) / -2) 0 0 calc(max(100%,55svh) / -2)}
+.map{position:absolute; left:-218.5%; top:-204.2%; width:500%; height:500%;
+  background:var(--map) 0 0/100% 100% no-repeat}
+.m{position:absolute; inset:0}
+.p{position:absolute; width:0; height:0}
+.p::before{content:""; position:absolute; left:-8px; top:-8px; width:12px; height:12px; border-radius:50%;
+  background:var(--primary); border:2px solid var(--bg)}
+.p span{position:absolute; left:12px; top:-12px; white-space:nowrap; font-size:.875rem; font-weight:600; line-height:1.5rem;
+  text-shadow:0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 4px var(--bg), 0 0 4px var(--bg)}
+.p.l span{left:auto; right:12px}
+.otemachi{left:54.31%; top:51.13%}
+.hibiya{left:53.91%; top:52.17%}
+.asakusa{left:56.51%; top:49.02%}
+.akiba{left:54.93%; top:50.13%}
+.tachikawa{left:30.7%; top:50.18%}
+.saitama{left:44.87%; top:32.8%}
+.shibuya{left:50.11%; top:53.5%}
+
+/* 進行バー：章の数で区切る */
+.progress{position:absolute; left:0; bottom:0; width:100%; height:4px; background:var(--primary);
+  transform-origin:0 50%; transform:scaleX(.25)}
+.ticks{position:absolute; left:0; right:0; bottom:0; height:4px;
+  background:repeating-linear-gradient(90deg, transparent 0 calc(25% - 2px), var(--bg) calc(25% - 2px) 25%)}
+
+/* 貼り付け。高さが足りない画面では固定しない */
+@media (min-height:480px){
+  .stage{position:sticky; top:0; z-index:2; height:55svh}
+  .ch{min-height:45svh; border-bottom:0}
+}
+@media (min-width:840px) and (min-height:480px){
+  .story{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:24px; align-items:start; padding:0 24px}
+  .stage{grid-column:1; grid-row:1 / span 4; top:10svh; height:auto; aspect-ratio:1;
+    border:1px solid var(--line); border-radius:12px}
+  .world{width:100%; margin:-50% 0 0 -50%}
+  .ch{grid-column:2; min-height:100svh; padding:24px 0; display:flex; flex-direction:column; justify-content:center}
+  .text{margin:0}
+}

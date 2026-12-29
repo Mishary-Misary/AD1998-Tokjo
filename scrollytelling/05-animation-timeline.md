@@ -106,7 +106,7 @@ animation-range: entry 25% cover 50%;     /* entryの25%から、coverの50%ま�
 
 `animation-timeline` は `animation`（まとめ書き）の**後ろ**に書く。前に書くと、まとめ書きが上書きして効かない。
 
-### B. 章のカードが、入ってくる間にふわっと出る
+### B. 本文が、入ってくる間に現れる
 
 ```css
 @keyframes fade-in { from { opacity: 0; translate: 0 2rem } to { opacity: 1; translate: 0 0 } }
@@ -147,7 +147,7 @@ animation-range: entry 25% cover 50%;     /* entryの25%から、coverの50%ま�
 }
 ```
 
-見本では、章2が画面を通る間だけランプが点き、また消える。
+見本では、章2が画面を通る間だけ、上の表示の色が変わる。
 
 ## 6. 地図の移動は flyTo、時計は animation-timeline
 
@@ -209,7 +209,8 @@ document.querySelectorAll(".step").forEach((el) => io.observe(el));
 
 動く見本: [examples/04-css-flyto.html](examples/04-css-flyto.html)。
 
-- 章0→1→2→3→2と進めて、Chromium 158で確かめた。倍率が、途中で約0.36まで下がり、また戻る。行き先に着くと止まる。逆向きでも動く。
+- 行き先の式：舞台の中心からの地点のずれを P、倍率を s とすると、`translate = −s × P`。倍率を掛け忘れると、地点が中心に来ない（以前の見本はこの誤りで、章1以降の地点が画面の外にあった）。
+- 今の見本は、ぼけを避けるため `translate`／`scale` ではなく `left`／`top`／`width`／`height` を動かす。考え方は同じ。
 - 注意点:
   - 章を飛ばして一気にスクロールすると、番号が2つ進むことがある。このとき `animation-name` が前と同じになる場合があり、「引く」山が再生されない（位置の移動だけは起こる）。**この動きは未確認**。
   - 行き先は、各章の**絶対の位置**で書く（前の章からの差ではない）。
@@ -235,6 +236,8 @@ document.querySelectorAll(".step").forEach((el) => io.observe(el));
 python3 -I examples/tools/make_camera.py chapters.txt --mode fly      # §6.1 の方式（時間で進む）
 python3 -I examples/tools/make_camera.py chapters.txt --mode scrub    # レシピC の方式（スクロール量に比例）
 ```
+
+`--box` を付けると、`translate`／`scale` の代わりに `left`／`top`／`width`／`height` で出す（地図や文字を大きく拡大するとき）。
 
 - **fly**: 出力は `@container style(--idx:N)` の並びと、`--idx` の最大値（章の数−1）。%の計算はもともと要らず、章の行を足せば、行が1つ増えるだけ。
 - **scrub**: 出力の中身は [make_keyframes.py](examples/tools/make_keyframes.py) と同じ。章の数に応じて、%と見出しの切り替えを計算し直す。
@@ -280,9 +283,9 @@ JavaScriptから判定するなら `CSS.supports("animation-timeline: view()")`�
 ## 9. 確かめた範囲
 
 - 見本 `examples/03-animation-timeline.html` を、Chromium 158（Playwright、スマホ幅390×780）で確かめた。
-  - 視差を減らさない設定: 読み進めバーが0→1に伸びる、カードの不透明度が0→1に変わる、ランプが章2の間だけ点く。
-  - 視差を減らす設定: 動きは出ず、カードもバーもランプも静的な表示のまま。内容は全部読める。
-- `examples/04-css-flyto.html`（§6.1）も同じ条件で確かめた。章の切り替えごとに、移動と「引く」動きが時間で進む（倍率は約0.36まで下がって戻る）。
+  - 視差を減らさない設定: 読み進めバーが0→1に伸びる、本文が現れる、表示の色が章2の間だけ変わる。
+  - 視差を減らす設定: 動きは出ず、本文もバーも表示も静的なまま。内容は全部読める。
+- `examples/04-css-flyto.html`（§6.1）は、4章それぞれで目的の地点が表示されることを確かめた。
 - Safari、Firefox、実機のiPhone、本物のWikidotでは**未確認**。
 - Wikidotでは、CSSは `[[module CSS]]` で書く（03）。そこで `view-timeline` などが通るかは**未確認**。
 - `animation-duration: 1ms` が必要かどうかは**未確認**（`auto` でも動くことは見本で確認）。

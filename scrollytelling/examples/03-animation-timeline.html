@@ -1,45 +1,74 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>animation-timeline のレシピ（最小例）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>animation-timeline のレシピ</title>
+<link rel="stylesheet" href="common.css">
 <style>
-/* ---- 基本形：どの環境でも読める（動きなし） ---- */
-body{margin:0;font:16px/1.8 system-ui,sans-serif;color:#222}
-.progress{position:fixed;top:0;left:0;z-index:10;width:100%;height:6px;background:#c33;transform-origin:0 50%;transform:scaleX(0)}
-.story{position:relative}
-.lamp{position:sticky;top:8px;z-index:5;width:max-content;margin:8px auto;padding:.3em 1em;border-radius:1em;background:#888;color:#fff;font-weight:700}
-.ch{min-height:100svh;padding:2rem 1.25rem;box-sizing:border-box;display:flex;align-items:center}
-.ch .card{max-width:30em;margin:0 auto;padding:1rem 1.25rem;background:#f3efe6;border-radius:.5rem}
+  /* 基本形：動きなしで読める */
+  .readbar{position:fixed; top:0; left:0; z-index:3; width:100%; height:4px; background:var(--primary);
+    transform-origin:0 50%; transform:scaleX(0)}
+  .now{position:sticky; top:8px; z-index:2; width:max-content; margin:8px auto; padding:4px 12px;
+    border:1px solid var(--line); border-radius:4px; background:var(--surface); font-size:.875rem; font-weight:600}
+  .ch{min-height:80svh; display:flex; align-items:center}
+  .text{width:100%}
 
-/* ---- 動き：対応環境で、視差を減らす設定がないときだけ ---- */
-@media (prefers-reduced-motion:no-preference){
-@supports ((animation-timeline:scroll()) and (animation-range:0% 100%)){
+  @media (prefers-reduced-motion:no-preference){
+  @supports ((animation-timeline:scroll()) and (animation-range:0% 100%)){
+    /* レシピA：読み進めバー（ページ全体のスクロール量） */
+    @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+    .readbar{animation:grow auto linear both; animation-timeline:scroll(root block)}
 
-  /* レシピA：読み進めバー（ページ全体のスクロール量） */
-  @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-  .progress{animation:grow auto linear both; animation-timeline:scroll(root block)}
+    /* レシピB：本文が画面に入りきるまでの間に現れる */
+    @keyframes enter{from{opacity:.2; translate:0 16px}to{opacity:1; translate:0 0}}
+    .text{animation:enter auto linear both; animation-timeline:view(); animation-range:entry 0% entry 100%}
 
-  /* レシピB：カードが下から入ってくる間に、ふわっと出す（要素の見え具合） */
-  @keyframes fade-in{from{opacity:0;translate:0 2rem}to{opacity:1;translate:0 0}}
-  .card{animation:fade-in auto linear both; animation-timeline:view(); animation-range:entry 0% entry 100%}
-
-  /* レシピD：章ごとの時計を、章の外（ランプ）から使う */
-  .story{timeline-scope:--ch2}
-  .ch2{view-timeline:--ch2 block}
-  @keyframes lamp-on{0%{background:#888}50%{background:#d9a400}100%{background:#888}}
-  .lamp{animation:lamp-on auto linear both; animation-timeline:--ch2; animation-range:cover 0% cover 100%}
-}}
+    /* レシピD：章の時計を、章の外の要素（.now）から使う */
+    .story{timeline-scope:--ch2}
+    .ch2{view-timeline:--ch2 block}
+    @keyframes mark{0%,100%{background:var(--surface); border-color:var(--line)}
+      25%,75%{background:var(--selected); border-color:var(--primary)}}
+    .now{animation:mark auto linear both; animation-timeline:--ch2; animation-range:cover 0% cover 100%}
+  }}
 </style>
 </head>
 <body>
-<div class="progress" aria-hidden="true"></div>
-<div class="story">
-  <div class="lamp">章2の間だけ点灯</div>
-  <section class="ch ch1"><div class="card"><h2>章1</h2><p>カードは画面に入る間にふわっと出る（レシピB）。</p></div></section>
-  <section class="ch ch2"><div class="card"><h2>章2</h2><p>この章が画面を通り過ぎる間、上のランプが点き、また消える（レシピD）。</p></div></section>
-  <section class="ch ch3"><div class="card"><h2>章3</h2><p>上端の赤いバーは、ページ全体のスクロール量に連動している（レシピA）。</p></div></section>
-</div>
+<header class="head">
+  <h1>animation-timeline のレシピ</h1>
+  <p>読み進めバー、本文の出現、章に合わせた表示の3つ。</p>
+</header>
+<div class="readbar" aria-hidden="true"></div>
+<main class="story">
+  <div class="now">概念震災の章を読む間、色が変わる</div>
+  <section class="ch">
+    <div class="text">
+      <p class="meta">2017年12月17日 08:40　状況：正常<span class="tag">仮案</span></p>
+      <h2 class="title">都心で同時発生</h2>
+      <p>霊脈の結節点に溜まった歪みが都心で噴き出し、複数の地点で現実の融解が同時に始まる。発生を08:40と置く（仮案）。</p>
+      <p class="place">地点：大手町、日比谷</p>
+    </div>
+  </section>
+  <section class="ch ch2">
+    <div class="text">
+      <p class="meta">12月17日 10:30　状況：GPS途絶<span class="tag">原典・仮案</span></p>
+      <h2 class="title">概念震災</h2>
+      <p>浅草と秋葉原で区画が置き換わり、ライフラインとGPSが停止、火災が同時多発する。地盤の異常が時空と認知を揺らす「概念震災」と判明。</p>
+      <p class="place">地点：浅草、秋葉原</p>
+    </div>
+  </section>
+  <section class="ch">
+    <div class="text">
+      <p class="meta">12月17日 21:00　状況：広域途絶<span class="tag">オルタナ・仮案</span></p>
+      <h2 class="title">23区全域へ</h2>
+      <p>崩壊は23区の全域に及び、旧区部は別の空間と化す。政府機能は立川やさいたまへ移り始め、多摩や隣県まで逃れれば助かると考えられていた。</p>
+      <p class="place">地点：立川、さいたま（政府機能の移転先）</p>
+    </div>
+  </section>
+</main>
+<footer class="credit">
+  <p>原典：<a href="https://scp-jp.wikidot.com/tokyo-incidents">「東京事変」</a>（Ryu JP）。オルタナ：<a href="https://pseudo-scp-jp.wikidot.com/1998-tokyo-jihen-alternative">「東京事変・オルタナティヴ - 1998年」</a>。CC BY-SA 3.0。</p>
+  <p>地図：地球地図日本（国土地理院）と、国土数値情報（行政区域、国土交通省）を smartnews-smri が簡略化したものを加工。現在の地形で、作中の状態ではない。</p>
+</footer>
 </body>
 </html>

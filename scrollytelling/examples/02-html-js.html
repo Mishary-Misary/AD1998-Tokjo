@@ -3,100 +3,111 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>最小のスクロールテリング（HTML + JavaScript、ライブラリなし）</title>
+<title>章で切り替える（HTML + JavaScript）</title>
+<link rel="stylesheet" href="common.css">
 <style>
-  :root { --bg: #0b0f14; --ink: #e4eaf0; --accent: #e0a030; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font-family: sans-serif; }
+  /* 章の番号（data-ch）ごとに、カメラ・地点・進行バーを決める。補間は transition に任せる */
+  .m{opacity:0}
+  .map{left:-328.8%; top:-311.1%; width:700%; height:700%}
+  [data-ch="1"] .map{left:-340.1%; top:-297.1%}
+  [data-ch="2"] .map{left:-34.7%; top:-38.7%; width:190%; height:190%}
+  [data-ch="3"] .map{left:-300.8%; top:-324.5%}
+  [data-ch="0"] .m0, [data-ch="1"] .m1, [data-ch="2"] .m2, [data-ch="3"] .m3{opacity:1}
+  [data-ch="1"] .progress{transform:scaleX(.5)}
+  [data-ch="2"] .progress{transform:scaleX(.75)}
+  [data-ch="3"] .progress{transform:scaleX(1)}
 
-  /* 舞台：画面に貼り付く。動きは JS が変数を書き換え、CSS の transition が補間する */
-  .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; z-index: 0; }
-  .world {
-    position: absolute; left: 50%; top: 50%; width: 140%; aspect-ratio: 1; margin: -70% 0 0 -70%;
-    background:
-      repeating-linear-gradient(0deg, rgba(120,150,180,.18) 0 1px, transparent 1px 8%),
-      repeating-linear-gradient(90deg, rgba(120,150,180,.18) 0 1px, transparent 1px 8%);
-    translate: calc(var(--x, 0) * 1%) calc(var(--y, 0) * 1%);
-    scale: var(--zoom, 1);
-    transition: translate 1.1s cubic-bezier(.55, 0, .2, 1), scale 1.1s cubic-bezier(.55, 0, .2, 1);
-  }
-  .dot {
-    position: absolute; left: 50%; top: 50%; width: 5%; aspect-ratio: 1; margin: -2.5% 0 0 -2.5%;
-    border-radius: 50%; background: var(--c, var(--accent)); box-shadow: 0 0 0 .6em rgba(224,160,48,.25);
-    scale: calc(1 / var(--zoom, 1));
-    transition: scale 1.1s cubic-bezier(.55, 0, .2, 1), background 1.1s;
-  }
-  .hud { position: absolute; left: 12px; top: 12px; font-weight: 600; }
-  .bar { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--accent);
-         transform: scaleX(var(--p, 0)); transform-origin: left; }
+  /* JavaScript が動かないときは data-ch が付かない。全地点を見せた静止図にする */
+  .stage:not([data-ch]) .map{left:-218.5%; top:-204.2%; width:500%; height:500%}
+  .stage:not([data-ch]) .m{opacity:1}
+  .stage:not([data-ch]) :is(.progress,.ticks){display:none}
 
-  /* 文章：舞台に重ねる。章ごとに画面1枚ぶんの高さ */
-  .story { position: relative; margin-top: -100vh; margin-top: -100svh; z-index: 2; pointer-events: none; }
-  .step { height: 100vh; height: 100svh; display: flex; align-items: flex-end; }
-  .card { width: calc(100% - 32px); max-width: 30rem; margin: 0 auto 16px; padding: 14px 16px; line-height: 1.8;
-          background: rgba(18,25,34,.92); border: 1px solid #2a3542; border-radius: 10px;
-          pointer-events: auto; opacity: .45; transition: opacity .4s; }
-  .step.is-active .card { opacity: 1; }
-
-  /* 視差を減らす設定：動かさず、切り替えだけ行う */
-  @media (prefers-reduced-motion: reduce) {
-    .world, .dot, .card { transition: none; }
+  @media (prefers-reduced-motion:no-preference){
+    .map{transition:left .3s cubic-bezier(0,0,.38,.9), top .3s cubic-bezier(0,0,.38,.9),
+      width .3s cubic-bezier(0,0,.38,.9), height .3s cubic-bezier(0,0,.38,.9)}
+    .m,.progress{transition:opacity .2s, transform .3s cubic-bezier(0,0,.38,.9)}
   }
 </style>
 </head>
 <body>
-  <div class="stage" role="img" aria-label="地図の模式図。章に合わせて拡大・移動する">
-    <div class="world"><div class="dot"></div></div>
-    <div class="bar"></div>
-    <div class="hud" id="hud">00:00　発生</div>
+<header class="head">
+  <h1>章で切り替える（HTML + JavaScript）</h1>
+  <p>章が画面の中ほどに来たら状態を切り替える。ライブラリは使わない。</p>
+</header>
+<main class="story">
+  <div class="stage" id="stage" role="img" aria-label="東京の地図。読んでいる章の地点へ移動する">
+    <div class="world"><div class="map">
+      <div class="m m0"><div class="p l otemachi"><span>大手町</span></div><div class="p l hibiya"><span>日比谷</span></div></div>
+      <div class="m m1"><div class="p asakusa"><span>浅草</span></div><div class="p akiba"><span>秋葉原</span></div></div>
+      <div class="m m2"><div class="p tachikawa"><span>立川</span></div><div class="p saitama"><span>さいたま</span></div></div>
+      <div class="m m3"><div class="p shibuya"><span>渋谷</span></div></div>
+    </div></div>
+    <div class="progress"></div><div class="ticks"></div>
   </div>
-
-  <main class="story" id="story">
-    <section class="step" data-x="0" data-y="0" data-zoom="1" data-color="#e0a030" data-hud="00:00　発生">
-      <div class="card"><strong>章0</strong> 舞台は画面に貼り付いたまま。章が画面の中央を越えると、JavaScript が状態を切り替える。</div>
-    </section>
-    <section class="step" data-x="-12" data-y="6" data-zoom="2" data-color="#e05a30" data-hud="00:30　拡大">
-      <div class="card"><strong>章1</strong> 切り替わった瞬間に、CSS の transition が時間をかけて補間する（スクロール量には比例しない）。</div>
-    </section>
-    <section class="step" data-x="14" data-y="-9" data-zoom="3" data-color="#c040a0" data-hud="01:10　最盛">
-      <div class="card"><strong>章2</strong> 地図ライブラリの flyTo や、ビデオの再生も、ここで呼べる。</div>
-    </section>
-    <section class="step" data-x="0" data-y="0" data-zoom="1" data-color="#e0a030" data-hud="02:00　終息">
-      <div class="card"><strong>章3</strong> JavaScript が無くても、文章は読める（舞台は初期状態のまま）。</div>
-    </section>
-  </main>
-
+  <section class="ch">
+    <div class="text">
+      <p class="meta">2017年12月17日 08:40　状況：正常<span class="tag">仮案</span></p>
+      <h2 class="title">都心で同時発生</h2>
+      <p>霊脈の結節点に溜まった歪みが都心で噴き出し、複数の地点で現実の融解が同時に始まる。発生を08:40と置く（仮案）。</p>
+      <p class="place">地点：大手町、日比谷</p>
+    </div>
+  </section>
+  <section class="ch">
+    <div class="text">
+      <p class="meta">12月17日 10:30　状況：GPS途絶<span class="tag">原典・仮案</span></p>
+      <h2 class="title">概念震災</h2>
+      <p>浅草と秋葉原で区画が置き換わり、ライフラインとGPSが停止、火災が同時多発する。地盤の異常が時空と認知を揺らす「概念震災」と判明。</p>
+      <p class="place">地点：浅草、秋葉原</p>
+    </div>
+  </section>
+  <section class="ch">
+    <div class="text">
+      <p class="meta">12月17日 21:00　状況：広域途絶<span class="tag">オルタナ・仮案</span></p>
+      <h2 class="title">23区全域へ</h2>
+      <p>崩壊は23区の全域に及び、旧区部は別の空間と化す。政府機能は立川やさいたまへ移り始め、多摩や隣県まで逃れれば助かると考えられていた。</p>
+      <p class="place">地点：立川、さいたま（政府機能の移転先）</p>
+    </div>
+  </section>
+  <section class="ch">
+    <div class="text">
+      <p class="meta">12月19日 12:30　状況：地図使用不能<span class="tag">原典</span></p>
+      <h2 class="title">ビルの豪雨</h2>
+      <p>渋谷上空約4000mに1〜2km規模のビル群が転移し、落下し始める。GPSも地図も役に立たず、空路で脱出できたのはごく一部。</p>
+      <p class="place">地点：渋谷</p>
+    </div>
+  </section>
+</main>
+<footer class="credit">
+  <p>原典：<a href="https://scp-jp.wikidot.com/tokyo-incidents">「東京事変」</a>（Ryu JP）。オルタナ：<a href="https://pseudo-scp-jp.wikidot.com/1998-tokyo-jihen-alternative">「東京事変・オルタナティヴ - 1998年」</a>。CC BY-SA 3.0。</p>
+  <p>地図：地球地図日本（国土地理院）と、国土数値情報（行政区域、国土交通省）を smartnews-smri が簡略化したものを加工。現在の地形で、作中の状態ではない。</p>
+</footer>
 <script>
 (() => {
-  const stage = document.querySelector(".stage");
-  const steps = [...document.querySelectorAll(".step")];
-  const hud = document.getElementById("hud");
-
-  // 1) 章の切り替え：IntersectionObserver
-  //    rootMargin で画面の中央に細い線を作り、その線に触れた章を「今の章」とする。
-  const activate = (step) => {
-    steps.forEach((s) => s.classList.toggle("is-active", s === step));
-    const d = step.dataset;
-    stage.style.setProperty("--x", d.x);
-    stage.style.setProperty("--y", d.y);
-    stage.style.setProperty("--zoom", d.zoom);
-    stage.style.setProperty("--c", d.color);
-    hud.textContent = d.hud;
+  const stage = document.getElementById("stage");
+  const chapters = [...document.querySelectorAll(".ch")];
+  const tall = matchMedia("(min-height: 480px)");   // 低い画面は地図を固定しないので、静止図にする
+  let current = 0;
+  const activate = (i) => {
+    current = i;
+    if (tall.matches) stage.dataset.ch = i;
+    else delete stage.dataset.ch;
+    chapters.forEach((c, n) => n === i ? c.setAttribute("aria-current", "step") : c.removeAttribute("aria-current"));
   };
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach((e) => { if (e.isIntersecting) activate(e.target); });
-  }, { rootMargin: "-50% 0px -50% 0px", threshold: 0 });
-  steps.forEach((s) => io.observe(s));
-  activate(steps[0]);
-
-  // 2) 連続量が欲しいとき（進行バー）：scroll を rAF で間引いて変数に書く
-  let queued = false;
-  const update = () => {
-    queued = false;
-    const max = document.documentElement.scrollHeight - innerHeight;
-    stage.style.setProperty("--p", max > 0 ? Math.min(1, scrollY / max) : 0);
+  // 画面を横切る細い線に触れた章が「今の章」。縦積みでは地図が上55%を使うので、線を下げる
+  const wide = matchMedia("(min-width: 840px)");
+  let io;
+  const watch = () => {
+    io?.disconnect();
+    const line = wide.matches ? 50 : 65;
+    io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) activate(chapters.indexOf(e.target)); });
+    }, { rootMargin: `-${line}% 0px -${99 - line}% 0px` });
+    chapters.forEach((c) => io.observe(c));
   };
-  addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
-  update();
+  wide.addEventListener("change", watch);
+  tall.addEventListener("change", () => activate(current));
+  activate(0);
+  watch();
 })();
 </script>
 </body>
