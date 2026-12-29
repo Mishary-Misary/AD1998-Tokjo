@@ -24,6 +24,18 @@
 
 道具は [examples/tools/](examples/tools/)。[camera-editor.html](examples/tools/camera-editor.html)（構図をドラッグで決める）、`make_camera.py` と `make_keyframes.py`（章の構図から CSS を作る）、`make_map.py`（[svgkit](../Japan_map_svg/svgkit/) の出力から見本の地図を作る）、`wikidot_to_html.py`（簡易変換）。
 
+## 記事テンプレートに組み込む
+
+[wikidot-article.txt](examples/wikidot-article.txt) は、見本を記事テンプレート（帝都経済テーマ）に入れた全文。テンプレートは [article-template.txt](examples/article-template.txt)。見本やテンプレートを直したら作り直す（`examples/` で実行）。
+
+```
+python3 -I tools/make_article.py article-template.txt wikidot-minimal.txt wikidot-article.txt
+python3 -I tools/wikidot_preview.py wikidot-article.txt wikidot-article.preview.html \
+    --base https://cdn.jsdelivr.net/gh/SCP-CN-Tech/sigma9/sigma9.css
+```
+
+[wikidot-article.preview.html](examples/wikidot-article.preview.html) は模擬表示。標準テーマと記事テーマの CSS を外部から読むので、ネットワークが必要。Wikidot の変換そのものではない。
+
 ## 文書
 
 | 文書 | 中身 |
