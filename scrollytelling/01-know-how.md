@@ -61,7 +61,8 @@
 ### 3.4 逆スケール（拡大しても、ラベルは大きくしない）
 
 - 地図ごと拡大すると、ラベルや点まで大きくなる。ラベルには、拡大の逆数のスケールをかけて、見かけの大きさを一定にする。
-- 東京事変のCSS版では `scale: calc(1 / var(--z))`。最小例の点も同じ（[examples/wikidot-minimal.txt](examples/wikidot-minimal.txt)）。
+- 東京事変のCSS版では `scale: calc(1 / var(--z))`。
+- 別の方法は、地図の箱の実寸を変えて、地点を % で置くこと。逆スケールが要らない（[examples/wikidot-minimal.txt](examples/wikidot-minimal.txt)）。
 
 ### 3.5 密度の管理（見えるものを減らす）
 
@@ -94,6 +95,7 @@
 ## 6. 性能
 
 - 動かすのは、`transform`（`translate`/`scale`）と `opacity` に絞る。幅・高さ・位置（`top`/`left`）のアニメは、毎フレーム再レイアウトを起こす。
+- ただし、大きく拡大する絵は `scale` だとぼけることがある（見本では Chromium で線と文字がぼけた）。部品が少なければ、実寸を変えるほうがよい。
 - 大きな画像の層を重ねると、スマホのメモリを食う。東京事変のCSS版は、点を15枚のSVGにまとめて、枚数と大きさを抑えた。実機での負荷は未確認。
 - JavaScriptでは、`scroll` イベントの中で重い計算や、レイアウトを読む処理（`offsetTop` など）をしない。位置は先に測って保存し、`requestAnimationFrame` で間引いて反映する（[04](04-html-js.md)）。
 

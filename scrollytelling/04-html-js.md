@@ -23,61 +23,59 @@
 
 ## 1. 最小例の読み解き（①）
 
-[02-html-js.html](examples/02-html-js.html) は、次の4つでできている。
+[02-html-js.html](examples/02-html-js.html) は、次の4つでできている。共通の見た目は [common.css](examples/common.css)。
 
-### 1.1 貼り付けと重ね（CSS）
+### 1.1 固定と並べ方（CSS）
 
 ```css
-.stage { position: sticky; top: 0; height: 100svh; }
-.story { margin-top: -100svh; }      /* 文章を舞台に重ねる */
-.step  { height: 100svh; display: flex; align-items: flex-end; }
+.stage { position: sticky; top: 0; height: 55svh; }   /* 狭い画面：地図が上、本文が下 */
+.ch    { min-height: 45svh; }
+@media (min-width: 840px) { /* 地図と本文を左右に並べる */ }
 ```
 
-CSS版と同じ。HTMLでは、`<main>` や `<section>` など、意味のある要素で書ける。`.story` を `pointer-events: none` にして、カードだけ `auto` に戻すと、重ねた文章の下の舞台も触れる。
+本文を地図に重ねない。重ねると、地点が本文の下に隠れる。`<main>` や `<section>`、見出しなど、意味のある要素で書く。
 
 ### 1.2 章の検出（IntersectionObserver）
 
 ```js
-const io = new IntersectionObserver((entries) => {
-  entries.forEach((e) => { if (e.isIntersecting) activate(e.target); });
-}, { rootMargin: "-50% 0px -50% 0px", threshold: 0 });
+io = new IntersectionObserver((entries) => {
+  entries.forEach((e) => { if (e.isIntersecting) activate(chapters.indexOf(e.target)); });
+}, { rootMargin: `-${line}% 0px -${99 - line}% 0px` });
 ```
 
-- `rootMargin` で、監視する領域を「画面の中央の細い線」にする。この線に触れた章が「今の章」。
-- 章が画面の高さ（100svh）なら、「章が画面の中央を越えた」瞬間に切り替わる。
-- `scroll` イベントを直接見るより、軽い。Scrollama も同じ仕組みを使っている。
+- `rootMargin` で、監視する領域を画面を横切る細い線にする。この線に触れた章が今の章。
+- 線は、左右に並ぶ時は画面の中央（50%）、上下に積む時は本文の側（65%）に置く。
 
-### 1.3 状態の反映（CSS変数）
+### 1.3 状態の反映（data属性）
 
 ```js
-stage.style.setProperty("--zoom", d.zoom);
+stage.dataset.ch = i;
 ```
 
-章の `data-*` 属性（座標、倍率、色、見出し）を読んで、舞台のCSS変数を書き換える。**見た目の変化と補間は CSS の `transition` に任せる。** JS側に、アニメーションの計算を書かなくてよい。
+JavaScript は章の番号を書くだけで、構図・地点・進行バーは CSS が決める。
 
 ```css
-.world { translate: calc(var(--x) * 1%) calc(var(--y) * 1%); scale: var(--zoom);
-         transition: translate 1.1s cubic-bezier(.55,0,.2,1), scale 1.1s cubic-bezier(.55,0,.2,1); }
+.stage[data-ch="1"] .map { left: -261.54%; top: -122.08%; width: 466.67%; height: 466.67%; }
+.stage[data-ch="1"] .m1  { opacity: 1; }
 ```
 
-章のデータを `data-*` に書く作りにすると、**章を足すのは HTML を1ブロック足すだけ**になる。
+数字の作り方は [03 の§4](03-wikidot-css-only.md)。`data-ch` が付かない（JavaScript が動かない）時は、全地点を見せた静止図になる。
 
-### 1.4 連続量（進行バー）
+### 1.4 視差を減らす設定
+
+```css
+@media (prefers-reduced-motion: no-preference) { .map { transition: left .3s, top .3s, width .3s, height .3s; } }
+```
+
+補間は、この条件の中だけに書く。条件の外では、状態が即座に切り替わる。
+
+### 1.5 連続量が要る時
+
+読み進めに比例する値（進行バーなど）は、`scroll` を `requestAnimationFrame` で間引いて CSS 変数に書く。見本は章の区切りだけなので、使っていない。
 
 ```js
 addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
 ```
-
-- `scroll` では、**値を書くだけ**にして、実際の更新は `requestAnimationFrame` に回す（1コマに1回に間引く）。
-- `passive: true` は、「このハンドラは、スクロールを止めない」という宣言。スクロールの滑らかさを保つ。
-
-### 1.5 視差を減らす設定
-
-```css
-@media (prefers-reduced-motion: reduce) { .world, .dot, .card { transition: none; } }
-```
-
-切り替えそのものは起こる（状態は変わる）が、補間は無くなる。JSで動きを作る時は、`matchMedia("(prefers-reduced-motion: reduce)")` で判定する（W3C の SCR40）。
 
 ## 2. Scrollama で書く場合（未検証）
 
