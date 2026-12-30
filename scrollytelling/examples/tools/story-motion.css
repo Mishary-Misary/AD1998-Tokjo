@@ -20,8 +20,12 @@
     /* large：6〜12列の中央（グリッドの最大幅は1440） */
     .t-story:not(.is-static) .t-stage .t-world{left:min(70.8%, calc(50% + 18.75rem))}
   }
+  /* fly-to：段落が変わったら時間で飛ぶ（1000ms以下）。途中で引くのは world の scale */
+  .t-story:not(.is-static) .t-map{transition:left 1s cubic-bezier(.4,0,.2,1), top 1s cubic-bezier(.4,0,.2,1),
+    width 1s cubic-bezier(.4,0,.2,1), height 1s cubic-bezier(.4,0,.2,1)}
+  .t-story:not(.is-static) .t-stage .t-world{animation-duration:1s; animation-timing-function:ease-in-out}
+  .t-story:not(.is-static) :is(.t-c,.t-m), .t-story:not(.is-static) .t-map:before, .t-story:not(.is-static) .t-map:after{transition:opacity .2s}
 /* == CSSのみ版 == */
   .t-story .t-chapter{view-timeline:--ch block}
-  .t-story .t-chapter :is(.t-map,.t-c,.t-m), .t-story .t-chapter .t-map:before, .t-story .t-chapter .t-map:after{
-    animation-duration:1ms; animation-timing-function:linear; animation-fill-mode:both;
+  .t-story .t-chapter .t-stage{animation-duration:1ms; animation-timing-function:linear; animation-fill-mode:both;
     animation-timeline:--ch; animation-range:contain 0% contain 100%}

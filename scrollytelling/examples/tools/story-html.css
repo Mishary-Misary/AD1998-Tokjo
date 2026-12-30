@@ -1,7 +1,3 @@
-  /* 段落が切り替わったら、時間で地図を動かす（1000ms以下） */
-  .t-story:not(.is-static) .t-map{transition:left 1s cubic-bezier(.2,0,.38,.9), top 1s cubic-bezier(.2,0,.38,.9),
-    width 1s cubic-bezier(.2,0,.38,.9), height 1s cubic-bezier(.2,0,.38,.9)}
-  .t-story:not(.is-static) :is(.t-c,.t-m), .t-story:not(.is-static) .t-map:before, .t-story:not(.is-static) .t-map:after{transition:opacity .2s}
 }
 .t-skip{position:absolute; left:var(--s2); top:-6rem; z-index:5; padding:var(--s3) var(--s4); background:var(--surface-raised)}
 .t-skip:focus{top:var(--s2)}
