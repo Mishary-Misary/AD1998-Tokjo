@@ -1,0 +1,138 @@
+[[module CSS]]
+/* ===== 1. 土台 ===== */
+.t-story{container:story / inline-size; position:relative; background:#121417; color:#ECEEF2; line-height:1.75}
+.t-story p{margin:0; padding:0}
+
+/* ===== 2. 基本形（動かない時はこの見た目） ===== */
+#page-content .t-stage{position:relative; width:100%; max-width:40rem; margin:0 auto; aspect-ratio:4/3; overflow:hidden}
+
+/* world：見たい点が中心に来る正方形 */
+.t-world{--ws:min(100cqw,40rem); position:absolute; left:50%; top:50%; width:var(--ws); height:var(--ws);
+  margin:calc(var(--ws) / -2) 0 0 calc(var(--ws) / -2)}
+
+/* map：絵。位置と大きさがカメラになる。初期値は全体 */
+#page-content .t-world, #page-content .t-map{max-width:none}
+.t-map{position:absolute; left:0; top:0; width:100%; height:100%;
+  background:
+    radial-gradient(circle at 25% 30%, #2F4A6B 0 6%, transparent 6.2%),
+    radial-gradient(circle at 70% 40%, #5A3A3A 0 9%, transparent 9.2%),
+    radial-gradient(circle at 55% 75%, #2F5A48 0 7%, transparent 7.2%),
+    repeating-linear-gradient(0deg, transparent 0 9.8%, #4A505A 9.8% 10%),
+    repeating-linear-gradient(90deg, transparent 0 9.8%, #4A505A 9.8% 10%),
+    #1D2025}
+
+/* 地点の層と地点 */
+.t-m{position:absolute; left:0; top:0; width:100%; height:100%}
+.t-p{position:absolute; width:0; height:0}
+.t-p:before{content:""; position:absolute; left:-8px; top:-8px; width:12px; height:12px;
+  border:2px solid #121417; border-radius:50%; background:#8AB8F5}
+.t-l{position:absolute; left:12px; top:-12px; width:max-content; font-size:.875rem; font-weight:600; line-height:1.5rem}
+
+/* 段落のカード */
+.t-step{box-sizing:border-box; padding:1rem}
+/* 幅の上限は #page-content を付けないと Sigma-9 に負ける */
+#page-content .t-card{box-sizing:border-box; width:100%; max-width:30rem; margin:0 auto; padding:1rem; border-radius:.75rem; background:rgb(29 32 37/.92)}
+#page-content .t-card h3{margin:0 0 .5rem; padding:0; color:#ECEEF2; font-size:1.25rem}
+
+/* ===== 3. 動き（対応ブラウザで、動きを減らす設定でない時だけ） ===== */
+@media screen and (prefers-reduced-motion:no-preference) and (min-height:30rem){
+@supports (animation-timeline:view()) and (animation-range:contain){
+
+  /* 舞台を画面に固定し、段落を同じ場所に重ねる */
+  .t-chapter{display:grid; grid-template-columns:minmax(0,1fr); view-timeline:--ch block}
+  .t-stage, .t-steps{grid-area:1/1; min-width:0}
+  #page-content .t-stage{position:sticky; top:0; align-self:start; max-width:none; aspect-ratio:auto;
+    height:100vh; height:100svh}
+  .t-stage .t-world{--ws:min(112cqw,64vh); --ws:min(112cqw,64svh); top:46%}
+  .t-steps{position:relative; z-index:2}
+  .t-step{display:grid; align-content:end; min-height:100vh; min-height:100svh}
+
+  /* スクロールの進みを段落番号 --step にする（段落が3つの場合） */
+  .t-chapter .t-stage{animation:t-steps3 1ms linear both;
+    animation-timeline:--ch; animation-range:contain 0% contain 100%}
+  @keyframes t-steps3{0%,25%{--step:0} 25.01%,75%{--step:1} 75.01%,100%{--step:2}}
+
+  /* 番号が変わったら、時間をかけて移る */
+  .t-map{transition:left 1s ease, top 1s ease, width 1s ease, height 1s ease}
+  .t-m{opacity:0; transition:opacity .2s}
+  .t-world{animation:1s ease-in-out}
+  @keyframes t-dip2{50%{scale:.6}}
+
+  /* 段落ごとのカメラと地点 */
+  @container style(--step:0){
+    .t-story .t-map{left:0%; top:0%; width:100%; height:100%}
+    .t-story .t-m0{opacity:1; transition-delay:.7s}
+  }
+  @container style(--step:1){
+    .t-story .t-map{left:-160%; top:-70%; width:300%; height:300%}
+    .t-story .t-m1{opacity:1; transition-delay:.7s}
+  }
+  @container style(--step:2){
+    .t-story .t-map{left:-170%; top:-250%; width:400%; height:400%}
+    .t-story .t-m2{opacity:1; transition-delay:.7s}
+    .t-story .t-world{animation-name:t-dip2}
+  }
+
+  /* 広い画面：カードを左、地図の中心を右へ */
+  @container story (min-width:52.5rem){
+    .t-step{align-content:center}
+    #page-content .t-card{max-width:26rem; margin:0 0 0 2rem}
+    .t-stage .t-world{--ws:min(60cqw,120vh); --ws:min(60cqw,120svh); left:72%; top:50%}
+  }
+}}
+[[/module]]
+
+[[div class="t-story"]]
+[[div class="t-chapter"]]
+
+[[div class="t-stage"]]
+[[div class="t-world"]]
+[[div class="t-map"]]
+[[div class="t-m t-m0"]]
+[[div class="t-p" style="left:25%; top:30%;"]]
+[[span class="t-l"]]A地点[[/span]]
+[[/div]]
+[[div class="t-p" style="left:70%; top:40%;"]]
+[[span class="t-l"]]B地点[[/span]]
+[[/div]]
+[[div class="t-p" style="left:55%; top:75%;"]]
+[[span class="t-l"]]C地点[[/span]]
+[[/div]]
+[[/div]]
+[[div class="t-m t-m1"]]
+[[div class="t-p" style="left:70%; top:40%;"]]
+[[span class="t-l"]]B地点[[/span]]
+[[/div]]
+[[/div]]
+[[div class="t-m t-m2"]]
+[[div class="t-p" style="left:55%; top:75%;"]]
+[[span class="t-l"]]C地点[[/span]]
+[[/div]]
+[[/div]]
+[[/div]]
+[[/div]]
+[[/div]]
+
+[[div class="t-steps"]]
+[[div class="t-step"]]
+[[div class="t-card"]]
++++ 全体を見る
+1つめの段落。3つの地点がすべて見える。
+[[/div]]
+[[/div]]
+[[div class="t-step"]]
+[[div class="t-card"]]
++++ B地点へ寄る
+2つめの段落。地図が3倍になり、B地点が中心に来る。
+[[/div]]
+[[/div]]
+[[div class="t-step"]]
+[[div class="t-card"]]
++++ C地点へ飛ぶ
+3つめの段落。途中でいったん引いてから、C地点に寄る。
+[[/div]]
+[[/div]]
+[[/div]]
+
+[[/div]]
+[[/div]]
