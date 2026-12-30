@@ -116,7 +116,7 @@ python3 -I examples/tools/wikidot_preview.py examples/wikidot-minimal.txt exampl
 
 ## 8. 未確認
 
-- 本物の Wikidot で、`[[module CSS]]` の `view-timeline`、`@container`、データURIの SVG、`[[collapsible]]` の見た目が通るか
+- 本物の Wikidot で、`[[module CSS]]` の `view-timeline`、`@container`、`@container style()`、データURIの SVG、`[[collapsible]]` の見た目が通るか
 - Safari、Firefox、実機、読み上げソフト
 - ソースの大きさの上限（見本は約110KBで、大半が地図のデータURI）
-- 動きの重さ：CPUを4分の1に絞った画面なしの Chromium で、コマ間隔の中央値約17ms、95%点約30ms
+- 動きの重さ：CPUを4分の1に絞った画面なしの Chromium で、止めずにスクロールし続けた時のコマ間隔は、中央値約20ms、95%点約60ms（fly-to の飛行中が重い）

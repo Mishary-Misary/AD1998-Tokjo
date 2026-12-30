@@ -8,6 +8,8 @@
 - **SCP財団Wikiに載せる**：JavaScript は使えない。[03（Wikidot・CSS）](03-wikidot-css-only.md)へ。
 - **自分のサイトに載せる**：[04（HTML + JavaScript）](04-html-js.md)へ。
 
+記事を書く人向けの手引きは [10（CSS 解説書）](10-article-css-guide.md)。
+
 ## 見本
 
 どれもサーバなしで開ける。01と02は、[設計書](09-ui-design-spec.md)に沿った全画面・常時ダークの記事（東京事変の3章・13段落）。03と04は技法だけの小さな見本。
@@ -17,6 +19,7 @@
 | [wikidot-minimal.txt](examples/wikidot-minimal.txt) | Wikidot に貼るソース。CSS だけで、スクロールで段落が変わると、地図が次の地点へ飛ぶ |
 | [01-css-only.html](examples/01-css-only.html) | 上のソースの模擬表示（生成物） |
 | [02-html-js.html](examples/02-html-js.html) | JavaScript 版。段落を検出して切り替える。動きの切り替えと目次ダイアログつき |
+| [guide-minimal.txt](examples/guide-minimal.txt) | 解説書の最小例。画像なしで動く3段落 |
 | [03-animation-timeline.html](examples/03-animation-timeline.html) | `animation-timeline` のレシピ3つ |
 | [04-css-flyto.html](examples/04-css-flyto.html) | CSS だけの fly-to。章が変わると時間で飛ぶ |
 
