@@ -16,17 +16,13 @@
 }
 
 /* 本文。高さは固定しない（固定すると、はみ出した本文に関連記事が重なる）。
+   中身は常時ダークの記事なので、下地を同じ色にして余白を付けない。
    Sigma-9 の #page-content div{max-width:100%} に勝つため、#page-content を付ける */
 #page-content .article-content{
     box-sizing: border-box;
     max-width: 1040px;
     margin: 0 auto;
-    background: #fff;
-}
-@media (min-width: 768px) {
-    #page-content .article-content{
-        padding: 24px 24px 0;
-    }
+    background: #121417;
 }
 
 /* HEADER */
@@ -167,7 +163,7 @@
 
 /* 下 */
 #footer, .c-footer {
-    color: #ffffff9c;
+    color: #ffffffd9;
     background: #006e54;
 }
 #footer a {

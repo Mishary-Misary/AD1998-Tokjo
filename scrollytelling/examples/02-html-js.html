@@ -2,117 +2,1022 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>章で切り替える（HTML + JavaScript）</title>
-<link rel="stylesheet" href="common.css">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>東京事変（スクローリーテリング・HTML版）</title>
 <style>
-  /* 章の番号（data-ch）ごとに、カメラ・地点・進行バーを決める。補間は transition に任せる */
-  .stage[data-ch] .map{left:-250.22%; top:-136.08%; width:466.67%; height:466.67%}
-  .stage[data-ch="1"] .map{left:-261.54%; top:-122.08%}
-  .stage[data-ch="2"] .map{left:-20.5%; top:0; width:138%; height:138%}
-  .stage[data-ch="3"] .map{left:-222.18%; top:-149.5%}
-  .stage[data-ch] .m{opacity:0}
-  .stage[data-ch] .s{display:inline}
-  .stage[data-ch] :is(.hibiya,.akiba)>span{display:block}
-  .stage[data-ch="0"] .m0, .stage[data-ch="1"] .m1, .stage[data-ch="2"] .m2, .stage[data-ch="3"] .m3{opacity:1}
-  /* 引いた章2は23区の範囲と遠くの地名、寄った章は細い線と近くの地名 */
-  .stage[data-ch]:not([data-ch="2"]) .map::before, .stage[data-ch]:not([data-ch="2"]) .cn{opacity:1}
-  .stage[data-ch]:not([data-ch="2"]) .map::after, .stage[data-ch]:not([data-ch="2"]) .cf{opacity:0}
-  [data-ch="1"] .progress{transform:scaleX(.5)}
-  [data-ch="2"] .progress{transform:scaleX(.75)}
-  [data-ch="3"] .progress{transform:scaleX(1)}
+html{scroll-padding-top:4rem; background:#121417} body{margin:0}
+/* ===== 基本形（静的レイアウト）：非対応、動きを減らす、低い画面はこのまま ===== */
+.t-story{
+  --bg:#121417; --surface:#1D2025; --surface-raised:#282C33; --selected:#1E2F47;
+  --text:#ECEEF2; --text-secondary:#B4BAC4;
+  --primary:#8AB8F5; --primary-hover:#A8CBF8; --on-primary:#0B1F38;
+  --border:#363B43; --border-strong:#858D9A; --danger:#FFB4AB;
+  --s1:.25rem; --s2:.5rem; --s3:.75rem; --s4:1rem; --s6:1.5rem;
+  --s8:2rem; --s12:3rem; --s16:4rem; --s24:6rem;
+  container:story / inline-size; color-scheme:dark; position:relative;
+  background:var(--bg); color:var(--text); line-break:strict; overflow-wrap:anywhere;
+  font:400 1rem/1.75rem system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif}
+.t-story *{box-sizing:border-box}
+.t-story p{margin:0; padding:0}
+#page-content .t-story :is(h1,h2,h3){margin:0; padding:0; min-height:0; border:0; background:none; color:var(--text);
+  font-family:inherit; font-weight:600; letter-spacing:0; text-align:left; text-shadow:none; text-wrap:balance; clear:none}
+#page-content .t-story h1{font-size:2.5rem; line-height:3rem}
+#page-content .t-story h2{font-size:1.75rem; line-height:2.25rem}
+#page-content .t-story h3{font-size:1.25rem; line-height:1.75rem; margin:var(--s1) 0 var(--s2)}
+#page-content .t-story a, #page-content .t-story a:visited{color:var(--primary); background:transparent; text-decoration:underline; text-underline-offset:.25rem}
+#page-content .t-story a:focus-visible, .t-story :focus-visible{outline:2px solid var(--primary); outline-offset:2px}
+.t-story a[name]{scroll-margin-top:var(--s16)}
 
-  /* JavaScript が動かないときは data-ch が付かない。全地点を見せた静止図にする */
-  .stage:not([data-ch]) :is(.progress,.ticks){display:none}
+/* アプリバー */
+.t-bar{position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:var(--s2);
+  min-height:var(--s12); padding:env(safe-area-inset-top) max(var(--s2),env(safe-area-inset-right)) 0 max(var(--s2),env(safe-area-inset-left));
+  background:rgb(29 32 37/.92)}
+.t-bar-title{display:none; font-size:.875rem; font-weight:600; line-height:1.25rem}
+.t-links{margin-left:auto}
+.t-links p{display:flex; gap:var(--s2)}
+#page-content .t-bar a, .t-btn{display:inline-flex; align-items:center; justify-content:center; min-width:var(--s12); min-height:var(--s12);
+  padding:0 var(--s3); border:0; border-radius:var(--s1); outline:1px solid var(--border-strong); outline-offset:-1px;
+  background:transparent; color:var(--text); font:600 .875rem/1.25rem system-ui,sans-serif; text-decoration:none; cursor:pointer}
+#page-content .t-bar a:visited{color:var(--text)}
+#page-content .t-bar a:hover, .t-btn:hover{background:var(--surface-raised)}
+#page-content .t-bar a:active, .t-btn:active, .t-btn[aria-pressed="true"]{background:var(--selected)}
+.t-btn[aria-pressed="true"]{outline:2px solid var(--primary)}
+.t-bar .collapsible-block-link{white-space:nowrap}
+#page-content .t-bar .collapsible-block-content{position:absolute; top:100%; left:var(--s2); width:calc(100% - var(--s4)); max-width:25rem;
+  padding:var(--s2); border-radius:var(--s3); background:var(--surface-raised); outline:1px solid var(--border-strong)}
+.t-bar .collapsible-block-content br{display:none}
+#page-content .t-bar .collapsible-block-content a{display:flex; justify-content:flex-start; outline:0}
 
-  @media (prefers-reduced-motion:no-preference){
-    .map{transition:left .3s cubic-bezier(0,0,.38,.9), top .3s cubic-bezier(0,0,.38,.9),
-      width .3s cubic-bezier(0,0,.38,.9), height .3s cubic-bezier(0,0,.38,.9)}
-    .map::before,.map::after,.c,.m,.progress{transition:opacity .2s, transform .3s cubic-bezier(0,0,.38,.9)}
+/* 地図。world は被写体を置く点を中心にした正方形。map の位置と大きさがカメラ */
+.t-world{--ws:100cqw; position:absolute; left:50%; top:50%; width:var(--ws); height:var(--ws);
+  margin:calc(var(--ws) / -2) 0 0 calc(var(--ws) / -2)}
+#page-content .t-world, #page-content .t-map{max-width:none}
+.t-map{position:absolute;
+  background:url("map-dark-faded.svg") 0 0/100% 100% no-repeat}
+.t-map:before, .t-map:after{content:""; position:absolute; left:0; top:0; width:100%; height:100%}
+.t-map:before{background:url("map-near-dark.svg") 0 0/100% 100% no-repeat}
+.t-map:after{opacity:0; background:url("map-area-dark.svg") 0 0/100% 100% no-repeat}
+.t-c, .t-m{position:absolute; left:0; top:0; width:100%; height:100%}
+.t-m{z-index:1; opacity:0}
+.t-ms{opacity:1}
+.t-q, .t-p{position:absolute; width:0; height:0}
+.t-n{position:absolute; left:0; top:0; translate:-50% -50%; white-space:nowrap; font-size:.75rem; line-height:1.25rem; color:var(--text-secondary);
+  text-shadow:0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 4px var(--bg)}
+.t-n.t-danger, .t-danger{color:var(--danger); font-weight:600}
+.t-p:before{content:""; position:absolute; left:-8px; top:-8px; width:12px; height:12px; border-radius:50%;
+  background:var(--primary); border:2px solid var(--bg); box-sizing:content-box}
+.t-node:before{left:-6px; top:-6px; width:8px; height:8px; border-radius:0; rotate:45deg}
+.t-ring:before, .t-ring:after{content:""; position:absolute; left:-48px; top:-48px; width:96px; height:96px; border-radius:50%;
+  background:transparent; border:2px solid var(--danger); box-sizing:border-box}
+.t-ring:after{left:-96px; top:-96px; width:192px; height:192px; border-width:1px}
+.t-l{position:absolute; left:12px; top:-12px; width:max-content; font-size:.875rem; font-weight:600; line-height:1.25rem; color:var(--text);
+  text-shadow:0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 4px var(--bg), 0 0 4px var(--bg)}
+.t-s{display:block; font-weight:400}
+.t-lt .t-l{left:auto; right:12px; text-align:right}
+.t-up .t-l{left:-8px; top:-32px}
+.t-down .t-l{left:-24px; top:8px}
+.t-ring .t-l{left:-64px; top:-124px; color:var(--danger)}
+.t-cap{position:absolute; left:var(--s2); bottom:var(--s2); padding:0 var(--s2); border-radius:var(--s1);
+  background:rgb(29 32 37/.92); font-size:.75rem; line-height:1.25rem; color:var(--text-secondary)}
+
+/* 表紙 */
+.t-cover{position:relative; display:flex; flex-direction:column; justify-content:flex-end; min-height:36rem; overflow:hidden}
+.t-cover .t-world{--ws:max(112cqw,22rem); top:9rem}
+.t-cover .t-map:after{opacity:1}
+.t-cover .t-cn{opacity:0}
+.t-veil{position:relative; z-index:2; padding:var(--s8) var(--s4) var(--s12); background:rgb(18 20 23/.86)}
+#page-content .t-inner{max-width:40rem; margin:0 auto}
+#page-content .t-veil{max-width:100%}
+.t-kind{margin-bottom:var(--s2)}
+.t-kind .t-tag{margin-left:0}
+.t-start{margin-top:var(--s6)}
+#page-content .t-start a, #page-content .t-start a:visited{display:inline-flex; align-items:center; min-height:var(--s12); padding:0 var(--s6);
+  border-radius:var(--s1); background:var(--primary); color:var(--on-primary); font-weight:600; text-decoration:none}
+#page-content .t-start a:hover{background:var(--primary-hover)}
+.t-hint{margin-top:var(--s4); font-size:.875rem; line-height:1.25rem; color:var(--text-secondary)}
+
+/* 章扉 */
+#page-content .t-head{max-width:40rem; margin:0 auto; padding:var(--s12) var(--s4)}
+.t-prog{margin-bottom:var(--s3)}
+.t-prog p{display:flex; align-items:center; gap:var(--s1)}
+.t-seg{display:block; width:var(--s8); height:4px; overflow:hidden; font-size:0; background:var(--border-strong)}
+.t-done{background:var(--primary)}
+.t-now{height:8px; background:var(--primary)}
+.t-count{margin-left:var(--s2); font-size:.875rem; line-height:1.25rem; font-variant-numeric:tabular-nums}
+.t-date, .t-legend{margin-top:var(--s2); font-size:.875rem; line-height:1.25rem; color:var(--text-secondary)}
+.t-legend{font-size:.75rem}
+.t-dot{margin-right:var(--s1); color:var(--primary)}
+.t-legend .t-danger{margin-right:var(--s1)}
+
+/* 舞台と段落 */
+.t-chapter{position:relative}
+#page-content .t-stage{position:relative; width:100%; max-width:40rem; margin:0 auto; aspect-ratio:4/3; max-height:80vh; overflow:hidden; background:var(--bg)}
+.t-stage .t-world{--ws:min(100cqw,40rem,104vh)}
+.t-step{--cols:4; --gutter:var(--s4); --margin:var(--s4);
+  display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); column-gap:var(--gutter);
+  width:100%; margin:0 auto; padding:var(--s4) max(var(--margin),env(safe-area-inset-right)) var(--s4) max(var(--margin),env(safe-area-inset-left))}
+#page-content .t-step{max-width:90rem}
+.t-card{grid-column:1/-1; padding:var(--s4); border-radius:var(--s3); background:rgb(29 32 37/.92);
+  outline:1px solid var(--border); outline-offset:-1px}
+.t-meta{font-size:.875rem; line-height:1.5rem; color:var(--text-secondary); font-variant-numeric:tabular-nums}
+.t-tag{display:inline-block; margin-left:var(--s2); padding:0 var(--s2); border-radius:var(--s1);
+  outline:1px solid var(--border-strong); outline-offset:-1px; font-size:.75rem; line-height:1.5rem; color:var(--text-secondary)}
+
+/* 終幕とテキスト版 */
+#page-content .t-end{max-width:40rem; margin:0 auto; padding:var(--s12) var(--s4)}
+.t-end .t-body{margin-top:var(--s2)}
+.t-sources{margin-top:var(--s4); font-size:.875rem; line-height:1.5rem}
+.t-sources a{display:inline-block; padding:var(--s3) 0}
+.t-note{margin-top:var(--s2); margin-bottom:var(--s12); font-size:.75rem; line-height:1.25rem; color:var(--text-secondary)}
+.t-end :is(.collapsible-block-link,summary){display:inline-flex; align-items:center; min-height:var(--s12); margin-top:var(--s2); padding:0 var(--s4);
+  border-radius:var(--s1); outline:1px solid var(--border-strong); outline-offset:-1px; font-size:.875rem; font-weight:600; cursor:pointer}
+#page-content .t-story .t-end .collapsible-block-link{color:var(--text); text-decoration:none}
+.t-entry{margin-top:var(--s8)}
+
+@container story (min-width:37.5rem){  /* 600 */
+  .t-bar-title{display:block}
+  #page-content .t-story h1{font-size:3.5rem; line-height:4.5rem}
+  #page-content .t-story h2{font-size:2rem; line-height:2.75rem}
+  #page-content .t-head{padding-top:var(--s16); padding-bottom:var(--s16)}
+  .t-step{--cols:8; --gutter:var(--s6); --margin:var(--s6)}
+  .t-card{grid-column:2/span 6; justify-self:center; width:100%; padding:var(--s6)}
+  #page-content .t-card{max-width:30rem}
+}
+@container story (min-width:52.5rem){  /* 840 */
+  .t-step{--cols:12}
+  .t-card{grid-column:1/span 6; justify-self:start}
+  /* 表紙：題は左の面に、地図の中心は右に置く */
+  .t-cover{justify-content:center}
+  .t-cover .t-world{--ws:min(72cqw,100vh); left:72%; top:50%}
+  #page-content .t-veil{width:50%; margin-left:var(--s6); padding:var(--s8); border-radius:var(--s3)}
+}
+@container story (min-width:75rem){    /* 1200 */
+  #page-content .t-story h1{font-size:4.5rem; line-height:5.5rem}
+  #page-content .t-story h2{font-size:2.5rem; line-height:3.25rem}
+  #page-content .t-story h3{font-size:1.5rem; line-height:2rem}
+  #page-content .t-head{padding-top:var(--s24); padding-bottom:var(--s24)}
+  .t-step{--margin:var(--s8)}
+  .t-card{grid-column:1/span 5}
+}
+
+@media (prefers-contrast:more),(prefers-reduced-transparency:reduce){
+  .t-bar, .t-card, .t-cap{background:var(--surface)}
+  .t-veil{background:var(--bg)}
+}
+@media (forced-colors:active){
+  .t-card, .t-tag{outline:1px solid CanvasText}
+  .t-p:before{background:CanvasText}
+}
+@media print{
+  .t-story{--bg:#FFFFFF; --surface:#FFFFFF; --text:#1A1D21; --text-secondary:#4A515C; --primary:#0B5CAD; --danger:#B3261E; color-scheme:light}
+  .t-bar, .t-stage, .t-cover .t-world{display:none}
+  .t-card{background:var(--surface)}
+}
+
+/* 地点と地名の位置（地図の中の%） */
+.t-at0{left:62.11%; top:46.5%}
+.t-at1{left:27.83%; top:17.5%}
+.t-at2{left:36.42%; top:13.12%}
+.t-at3{left:34.8%; top:25.13%}
+.t-at4{left:32.48%; top:56.75%}
+.t-at5{left:34.9%; top:65%}
+.t-at6{left:58.47%; top:58.75%}
+.t-at7{left:51.89%; top:69.5%}
+.t-at8{left:75.36%; top:57.5%}
+.t-at9{left:65.65%; top:34.82%}
+.t-at10{left:65.03%; top:37.25%}
+.t-at11{left:63.05%; top:42.81%}
+.t-at12{left:64.64%; top:39.19%}
+.t-at13{left:64.03%; top:40.75%}
+.t-at14{left:64.23%; top:42%}
+.t-at15{left:65.75%; top:46.5%}
+.t-at16{left:67.93%; top:36.03%}
+.t-at17{left:65.56%; top:37.7%}
+.t-at18{left:63.42%; top:35.25%}
+.t-at19{left:66.76%; top:35.38%}
+.t-at20{left:69.79%; top:36.25%}
+.t-at21{left:57.96%; top:45.75%}
+.t-at22{left:63.52%; top:38.25%}
+.t-at23{left:29.21%; top:37.76%}
+.t-at24{left:50.47%; top:11.7%}
+.t-at25{left:54.62%; top:31.5%}
+.t-at26{left:58.16%; top:38.75%}
+.t-at27{left:58.33%; top:42.75%}
+/* 表紙のカメラと、止めた図の章ごとのカメラ */
+.t-cover .t-map{left:-24.68%; top:0.84%; width:138%; height:138%}
+.t-ch1 .t-map{left:-156.19%; top:-82.8%; width:320%; height:320%}
+.t-ch1 :is(.t-cn){opacity:1} .t-ch1 .t-cf{opacity:0}
+.t-ch1 .t-map:before{opacity:1} .t-ch1 .t-map:after{opacity:0}
+.t-ch2 .t-map{left:-129.85%; top:-59.2%; width:280%; height:280%}
+.t-ch2 :is(.t-cn){opacity:1} .t-ch2 .t-cf{opacity:0}
+.t-ch2 .t-map:before{opacity:1} .t-ch2 .t-map:after{opacity:1}
+.t-ch3 .t-map{left:-24.68%; top:0.84%; width:138%; height:138%}
+.t-ch3 :is(.t-cn){opacity:0} .t-ch3 .t-cf{opacity:1}
+.t-ch3 .t-map:before{opacity:0} .t-ch3 .t-map:after{opacity:1}
+/* ===== 動き（JavaScript版）：JSが is-static を外した時だけ ===== */
+@media screen and (min-height:30rem){
+  .t-story:not(.is-static) .t-cover{min-height:calc(100vh - 6rem); min-height:calc(100svh - 6rem)}
+  .t-story:not(.is-static) .t-chapter{display:grid; grid-template-columns:minmax(0,1fr)}
+  .t-story:not(.is-static) :is(.t-stage,.t-steps){grid-area:1/1; min-width:0}
+  #page-content .t-story:not(.is-static) .t-stage{position:sticky; top:0; z-index:0; align-self:start; max-width:none; max-height:none;
+    height:100vh; height:100svh; aspect-ratio:auto}
+  /* compact と medium：被写体はバーの下端と画面高48%の中間 */
+  .t-story:not(.is-static) .t-stage .t-world{--ws:min(max(112cqw,20rem),64vh); --ws:min(max(112cqw,20rem),64svh); top:calc(1.5rem + 24%)}
+  .t-story:not(.is-static) .t-cap{top:3.5rem; bottom:auto}
+  .t-story:not(.is-static) .t-steps{position:relative; z-index:2}
+  .t-story:not(.is-static) .t-step{min-height:100vh; min-height:100svh; align-content:end; padding-top:var(--s16); padding-bottom:var(--s6)}
+  /* 止めた図の地点は隠し、段落ごとの地点を使う */
+  .t-story:not(.is-static) .t-ms{display:none}
+  @container story (min-width:52.5rem){
+    .t-story:not(.is-static) .t-step{align-content:center; padding-bottom:var(--s16)}
+    /* expanded：7〜12列の中央 */
+    .t-story:not(.is-static) .t-stage .t-world{--ws:min(60cqw,120vh); --ws:min(60cqw,120svh); left:calc(75% - .375rem); top:calc(50% + 1.5rem)}
+    .t-story:not(.is-static) .t-cap{left:auto; right:var(--s4); top:auto; bottom:var(--s4)}
   }
+  @container story (min-width:75rem){
+    /* large：6〜12列の中央（グリッドの最大幅は1440） */
+    .t-story:not(.is-static) .t-stage .t-world{left:min(70.8%, calc(50% + 18.75rem))}
+  }
+  /* 段落が切り替わったら、時間で地図を動かす（1000ms以下） */
+  .t-story:not(.is-static) .t-map{transition:left 1s cubic-bezier(.2,0,.38,.9), top 1s cubic-bezier(.2,0,.38,.9),
+    width 1s cubic-bezier(.2,0,.38,.9), height 1s cubic-bezier(.2,0,.38,.9)}
+  .t-story:not(.is-static) :is(.t-c,.t-m), .t-story:not(.is-static) .t-map:before, .t-story:not(.is-static) .t-map:after{transition:opacity .2s}
+}
+.t-skip{position:absolute; left:var(--s2); top:-6rem; z-index:5; padding:var(--s3) var(--s4); background:var(--surface-raised)}
+.t-skip:focus{top:var(--s2)}
+#toc{width:100%; max-width:25rem; height:100%; max-height:none; margin:0 0 0 auto; padding:var(--s4); border:0;
+  background:var(--surface-raised); color:var(--text)}
+#toc::backdrop{background:rgb(18 20 23/.8)}
+#toc ul{margin:var(--s4) 0 0; padding:0; list-style:none}
+#page-content #toc a{display:flex; align-items:center; min-height:var(--s12)}
+#toc a[aria-current="true"]{font-weight:600; border-left:4px solid var(--primary); padding-left:var(--s2); background:var(--selected)}
+@media (max-width:37.49rem){ #toc{max-width:none} }
+@media screen and (min-height:30rem){
+.t-story:not(.is-static) .t-ch1[data-step="0"] .t-map{left:-207.74%; top:-105%; width:400%; height:400%}
+.t-story:not(.is-static) .t-ch1[data-step="0"] .t-map:before, .t-story:not(.is-static) .t-ch1[data-step="0"] .t-cn{opacity:1} .t-story:not(.is-static) .t-ch1[data-step="0"] .t-cf{opacity:0}
+.t-story:not(.is-static) .t-ch1[data-step="0"] .t-map:after{opacity:0}
+.t-story:not(.is-static) .t-ch1[data-step="0"] .t-m0{opacity:1}
+.t-story:not(.is-static) .t-ch1[data-step="1"] .t-map{left:-250.43%; top:-136.22%; width:467%; height:467%}
+.t-story:not(.is-static) .t-ch1[data-step="1"] .t-map:before, .t-story:not(.is-static) .t-ch1[data-step="1"] .t-cn{opacity:1} .t-story:not(.is-static) .t-ch1[data-step="1"] .t-cf{opacity:0}
+.t-story:not(.is-static) .t-ch1[data-step="1"] .t-map:after{opacity:0}
+.t-story:not(.is-static) .t-ch1[data-step="1"] .t-m1{opacity:1}
+.t-story:not(.is-static) .t-ch1[data-step="2"] .t-map{left:-108.56%; top:-50%; width:250%; height:250%}
+.t-story:not(.is-static) .t-ch1[data-step="2"] .t-map:before, .t-story:not(.is-static) .t-ch1[data-step="2"] .t-cn{opacity:1} .t-story:not(.is-static) .t-ch1[data-step="2"] .t-cf{opacity:0}
+.t-story:not(.is-static) .t-ch1[data-step="2"] .t-map:after{opacity:0}
+.t-story:not(.is-static) .t-ch1[data-step="2"] .t-m2{opacity:1}
+.t-story:not(.is-static) .t-ch1[data-step="3"] .t-map{left:-249.96%; top:-146.14%; width:467%; height:467%}
+.t-story:not(.is-static) .t-ch1[data-step="3"] .t-map:before, .t-story:not(.is-static) .t-ch1[data-step="3"] .t-cn{opacity:1} .t-story:not(.is-static) .t-ch1[data-step="3"] .t-cf{opacity:0}
+.t-story:not(.is-static) .t-ch1[data-step="3"] .t-map:after{opacity:0}
+.t-story:not(.is-static) .t-ch1[data-step="3"] .t-m3{opacity:1}
+.t-story:not(.is-static) .t-ch1[data-step="4"] .t-map{left:-183.42%; top:-104.35%; width:360%; height:360%}
+.t-story:not(.is-static) .t-ch1[data-step="4"] .t-map:before, .t-story:not(.is-static) .t-ch1[data-step="4"] .t-cn{opacity:1} .t-story:not(.is-static) .t-ch1[data-step="4"] .t-cf{opacity:0}
+.t-story:not(.is-static) .t-ch1[data-step="4"] .t-map:after{opacity:0}
+.t-story:not(.is-static) .t-ch1[data-step="4"] .t-m4{opacity:1}
+.t-story:not(.is-static) .t-ch2[data-step="0"] .t-map{left:-261.77%; top:-122.21%; width:467%; height:467%}
+.t-story:not(.is-static) .t-ch2[data-step="0"] .t-map:before, .t-story:not(.is-static) .t-ch2[data-step="0"] .t-cn{opacity:1} .t-story:not(.is-static) .t-ch2[data-step="0"] .t-cf{opacity:0}
+.t-story:not(.is-static) .t-ch2[data-step="0"] .t-map:after{opacity:0}
+.t-story:not(.is-static) .t-ch2[data-step="0"] .t-m0{opacity:1}
+.t-story:not(.is-static) .t-ch2[data-step="1"] .t-map{left:-115.69%; top:-53.35%; width:260%; height:260%}
+.t-story:not(.is-static) .t-ch2[data-step="1"] .t-map:before, .t-story:not(.is-static) .t-ch2[data-step="1"] .t-cn{opacity:1} .t-story:not(.is-static) .t-ch2[data-step="1"] .t-cf{opacity:0}
+.t-story:not(.is-static) .t-ch2[data-step="1"] .t-map:after{opacity:1}
+.t-story:not(.is-static) .t-ch2[data-step="1"] .t-m1{opacity:1}
+.t-story:not(.is-static) .t-ch2[data-step="2"] .t-map{left:-24.68%; top:0.84%; width:138%; height:138%}
+.t-story:not(.is-static) .t-ch2[data-step="2"] .t-map:before, .t-story:not(.is-static) .t-ch2[data-step="2"] .t-cn{opacity:0} .t-story:not(.is-static) .t-ch2[data-step="2"] .t-cf{opacity:1}
+.t-story:not(.is-static) .t-ch2[data-step="2"] .t-map:after{opacity:1}
+.t-story:not(.is-static) .t-ch2[data-step="2"] .t-m2{opacity:1}
+.t-story:not(.is-static) .t-ch3[data-step="0"] .t-map{left:-24.68%; top:0.84%; width:138%; height:138%}
+.t-story:not(.is-static) .t-ch3[data-step="0"] .t-map:before, .t-story:not(.is-static) .t-ch3[data-step="0"] .t-cn{opacity:0} .t-story:not(.is-static) .t-ch3[data-step="0"] .t-cf{opacity:1}
+.t-story:not(.is-static) .t-ch3[data-step="0"] .t-map:after{opacity:1}
+.t-story:not(.is-static) .t-ch3[data-step="0"] .t-m0{opacity:1}
+.t-story:not(.is-static) .t-ch3[data-step="1"] .t-map{left:-29.92%; top:-0%; width:200%; height:200%}
+.t-story:not(.is-static) .t-ch3[data-step="1"] .t-map:before, .t-story:not(.is-static) .t-ch3[data-step="1"] .t-cn{opacity:0} .t-story:not(.is-static) .t-ch3[data-step="1"] .t-cf{opacity:1}
+.t-story:not(.is-static) .t-ch3[data-step="1"] .t-map:after{opacity:1}
+.t-story:not(.is-static) .t-ch3[data-step="1"] .t-m1{opacity:1}
+.t-story:not(.is-static) .t-ch3[data-step="2"] .t-map{left:-222.38%; top:-149.64%; width:467%; height:467%}
+.t-story:not(.is-static) .t-ch3[data-step="2"] .t-map:before, .t-story:not(.is-static) .t-ch3[data-step="2"] .t-cn{opacity:1} .t-story:not(.is-static) .t-ch3[data-step="2"] .t-cf{opacity:0}
+.t-story:not(.is-static) .t-ch3[data-step="2"] .t-map:after{opacity:0}
+.t-story:not(.is-static) .t-ch3[data-step="2"] .t-m2{opacity:1}
+.t-story:not(.is-static) .t-ch3[data-step="3"] .t-map{left:-24.68%; top:0.84%; width:138%; height:138%}
+.t-story:not(.is-static) .t-ch3[data-step="3"] .t-map:before, .t-story:not(.is-static) .t-ch3[data-step="3"] .t-cn{opacity:0} .t-story:not(.is-static) .t-ch3[data-step="3"] .t-cf{opacity:1}
+.t-story:not(.is-static) .t-ch3[data-step="3"] .t-map:after{opacity:1}
+.t-story:not(.is-static) .t-ch3[data-step="3"] .t-m3{opacity:1}
+}
 </style>
 </head>
 <body>
-<header class="head">
-  <h1>章で切り替える（HTML + JavaScript）</h1>
-  <p>章が画面の中ほどに来たら状態を切り替える。ライブラリは使わない。</p>
-</header>
-<main class="story">
-  <div class="stage" id="stage" role="img" aria-label="東京の地図。読んでいる章の地点へ移動する">
-    <div class="world"><div class="map">
-      <div class="c cn"><div class="q shinjuku"><span class="n">新宿</span></div><div class="q ueno"><span class="n">上野</span></div><div class="q shinagawa"><span class="n">品川</span></div></div>
-      <div class="c cf"><div class="q stm"><span class="n">埼玉県</span></div><div class="q kawagoe"><span class="n">川越</span></div><div class="q tokorozawa"><span class="n">所沢</span></div><div class="q hachioji"><span class="n">八王子</span></div><div class="q machida"><span class="n">町田</span></div><div class="q kng"><span class="n">神奈川県</span></div><div class="q kawasaki"><span class="n">川崎</span></div><div class="q yokohama"><span class="n">横浜</span></div><div class="q bayf"><span class="n">東京湾</span></div></div>
-      <div class="m m0"><div class="p l otemachi"><span>大手町</span></div><div class="p l hibiya"><span>日比谷</span></div></div>
-      <div class="m m1"><div class="p asakusa"><span>浅草<span class="s">区画置換</span></span></div><div class="p akiba"><span>秋葉原<span class="s">区画置換</span></span></div></div>
-      <div class="m m2"><div class="q ku"><span class="n danger">23区（崩壊域）</span></div><div class="p tachikawa"><span>立川<span class="s">移転先</span></span></div><div class="p saitama"><span>さいたま<span class="s">移転先</span></span></div></div>
-      <div class="m m3"><div class="p shibuya"><span>渋谷<span class="s">上空にビル群</span></span></div></div>
-    </div></div>
-    <div class="progress"></div><div class="ticks"></div>
-  </div>
-  <section class="ch">
-    <div class="text">
-      <p class="meta">2017年12月17日 08:40　状況：正常<span class="tag">仮案</span></p>
-      <h2 class="title">都心で同時発生</h2>
-      <p>霊脈の結節点に溜まった歪みが都心で噴き出し、複数の地点で現実の融解が同時に始まる。発生を08:40と置く（仮案）。</p>
-      <p class="place">地点：大手町、日比谷</p>
-    </div>
-  </section>
-  <section class="ch">
-    <div class="text">
-      <p class="meta">12月17日 10:30　状況：GPS途絶<span class="tag">原典・仮案</span></p>
-      <h2 class="title">概念震災</h2>
-      <p>浅草と秋葉原で区画が置き換わり、ライフラインとGPSが停止、火災が同時多発する。地盤の異常が時空と認知を揺らす「概念震災」と判明。</p>
-      <p class="place">地点：浅草、秋葉原</p>
-    </div>
-  </section>
-  <section class="ch">
-    <div class="text">
-      <p class="meta">12月17日 21:00　状況：広域途絶<span class="tag">オルタナ・仮案</span></p>
-      <h2 class="title">23区全域へ</h2>
-      <p>崩壊は23区の全域に及び、旧区部は別の空間と化す。政府機能は立川やさいたまへ移り始め、多摩や隣県まで逃れれば助かると考えられていた。</p>
-      <p class="place">地点：立川、さいたま（政府機能の移転先）</p>
-    </div>
-  </section>
-  <section class="ch">
-    <div class="text">
-      <p class="meta">12月19日 12:30　状況：地図使用不能<span class="tag">原典</span></p>
-      <h2 class="title">ビルの豪雨</h2>
-      <p>渋谷上空約4000mに1〜2km規模のビル群が転移し、落下し始める。GPSも地図も役に立たず、空路で脱出できたのはごく一部。</p>
-      <p class="place">地点：渋谷</p>
-    </div>
-  </section>
+<div id="page-content">
+<div class="t-story is-static">
+<a class="t-skip" href="#ch1">本文へ移動</a>
+<div class="t-bar">
+<button type="button" class="t-btn" id="toc-open" aria-haspopup="dialog">目次</button>
+<div class="t-bar-title" id="chapter-name" aria-live="polite">東京事変</div>
+<button type="button" class="t-btn" id="motion" aria-pressed="false">動きを減らす</button>
+<div class="t-links"><p><a href="#text">テキスト版</a></p></div>
+</div>
+<dialog id="toc" aria-label="目次">
+<form method="dialog"><button class="t-btn">閉じる</button></form>
+<ul>
+<li><a href="#top">表紙</a></li>
+<li><a href="#ch1">1章　発生の朝</a></li>
+<li><a href="#ch2">2章　区部の喪失</a></li>
+<li><a href="#ch3">3章　関東へ</a></li>
+<li><a href="#end">この記録について</a></li>
+<li><a href="#text">テキスト版</a></li>
+</ul>
+</dialog>
+<main id="main">
+<div class="t-cover">
+<div class="t-world" aria-hidden="true">
+<div class="t-map">
+<div class="t-c t-cn">
+<div class="t-q t-at0">
+<span class="t-n">品川</span>
+</div>
+</div>
+<div class="t-c t-cf">
+<div class="t-q t-at1">
+<span class="t-n">埼玉県</span>
+</div>
+<div class="t-q t-at2">
+<span class="t-n">川越</span>
+</div>
+<div class="t-q t-at3">
+<span class="t-n">所沢</span>
+</div>
+<div class="t-q t-at4">
+<span class="t-n">町田</span>
+</div>
+<div class="t-q t-at5">
+<span class="t-n">神奈川県</span>
+</div>
+<div class="t-q t-at6">
+<span class="t-n">川崎</span>
+</div>
+<div class="t-q t-at7">
+<span class="t-n">横浜</span>
+</div>
+<div class="t-q t-at8">
+<span class="t-n">東京湾</span>
+</div>
+</div>
+</div>
+</div>
+<div class="t-veil">
+<div class="t-inner">
+<span id="top"></span>
+<div class="t-kind">
+<p><span class="t-tag">二次創作</span></p>
+</div>
+<h1>東京事変</h1>
+<div class="t-body">
+<p>2017年12月17日の朝に始まる崩壊を、3章の地図で追う。</p>
+</div>
+<div class="t-start">
+<p><a href="#ch1">読み始める</a></p>
+</div>
+<div class="t-hint">
+<p>下へスクロール。端末で動きを減らす設定にすると、止まった図になります。</p>
+</div>
+</div>
+</div>
+</div>
+<div class="t-head">
+<span id="ch1"></span>
+<div class="t-prog">
+<p><span aria-hidden="true" class="t-seg t-now">・</span><span aria-hidden="true" class="t-seg">・</span><span aria-hidden="true" class="t-seg">・</span><span class="t-count">1/3章</span></p>
+</div>
+<h2>発生の朝</h2>
+<div class="t-date">
+<p>2017年12月17日（日）07:30〜09:30</p>
+</div>
+<div class="t-legend">
+<p><span class="t-dot">●</span>出来事の地点　<span class="t-dot">◆</span>要石・結界　<span class="t-danger">■</span>23区（崩壊域）</p>
+</div>
+</div>
+<div class="t-chapter t-ch1" data-step="0">
+<div class="t-stage" aria-hidden="true">
+<div class="t-world">
+<div class="t-map">
+<div class="t-c t-cn">
+<div class="t-q t-at0">
+<span class="t-n">品川</span>
+</div>
+</div>
+<div class="t-c t-cf">
+<div class="t-q t-at1">
+<span class="t-n">埼玉県</span>
+</div>
+<div class="t-q t-at2">
+<span class="t-n">川越</span>
+</div>
+<div class="t-q t-at3">
+<span class="t-n">所沢</span>
+</div>
+<div class="t-q t-at4">
+<span class="t-n">町田</span>
+</div>
+<div class="t-q t-at5">
+<span class="t-n">神奈川県</span>
+</div>
+<div class="t-q t-at6">
+<span class="t-n">川崎</span>
+</div>
+<div class="t-q t-at7">
+<span class="t-n">横浜</span>
+</div>
+<div class="t-q t-at8">
+<span class="t-n">東京湾</span>
+</div>
+</div>
+<div class="t-m t-m0">
+<div class="t-p t-at9 t-node t-lt">
+<span class="t-l">寛永寺</span>
+</div>
+<div class="t-p t-at10 t-node">
+<span class="t-l">神田明神</span>
+</div>
+<div class="t-p t-at11 t-node">
+<span class="t-l">増上寺</span>
+</div>
+</div>
+<div class="t-m t-m1">
+<div class="t-p t-at12 t-lt">
+<span class="t-l">大手町</span>
+</div>
+<div class="t-p t-at13 t-lt">
+<span class="t-l">日比谷</span>
+</div>
+</div>
+<div class="t-m t-m2">
+<div class="t-p t-at12 t-lt">
+<span class="t-l">大手町</span>
+</div>
+<div class="t-p t-at13">
+<span class="t-l">日比谷</span>
+</div>
+</div>
+<div class="t-m t-m3">
+<div class="t-p t-at14">
+<span class="t-l">汐留<span class="t-s">第一報</span></span>
+</div>
+</div>
+<div class="t-m t-m4">
+<div class="t-p t-at12 t-lt">
+<span class="t-l">大手町<span class="t-s">上下水道の逆流</span></span>
+</div>
+<div class="t-p t-at15">
+<span class="t-l">お台場<span class="t-s">電流の噴出</span></span>
+</div>
+</div>
+<div class="t-m t-ms">
+<div class="t-p t-at12">
+<span class="t-l">大手町</span>
+</div>
+<div class="t-p t-at13 t-lt">
+<span class="t-l">日比谷</span>
+</div>
+<div class="t-p t-at14">
+<span class="t-l">汐留</span>
+</div>
+<div class="t-p t-at15">
+<span class="t-l">お台場</span>
+</div>
+<div class="t-p t-at9 t-node t-lt">
+<span class="t-l">寛永寺</span>
+</div>
+</div>
+</div>
+</div>
+<div class="t-cap">
+<p>地図：地理院タイル等を加工｜出来事は創作</p>
+</div>
+</div>
+<div class="t-steps">
+<div class="t-step">
+<div class="t-card">
+<div class="t-meta">
+<p>12月17日 07:30　関東一円｜正常<span class="t-tag">メモ・仮案</span></p>
+</div>
+<h3>要石周辺で微小な崩壊</h3>
+<div class="t-body">
+<p>12月17日（日）朝。鹿島・香取の要石や寛永寺など、老朽化したレイライン統御機構の周辺で、微小な崩壊が点々と起きる。観測網は異常と判定しなかった。</p>
+</div>
+</div>
+</div>
+<div class="t-step">
+<div class="t-card">
+<div class="t-meta">
+<p>12月17日 08:40　都心｜正常<span class="t-tag">仮案</span></p>
+</div>
+<h3>都心で同時発生</h3>
+<div class="t-body">
+<p>霊脈の結節点に溜まった歪みが都心で噴き出し、複数の地点で現実の融解が同時に始まる。発生を08:40と置く（仮案）。</p>
+</div>
+</div>
+</div>
+<div class="t-step">
+<div class="t-card">
+<div class="t-meta">
+<p>12月17日 08:52　区部｜通報急増<span class="t-tag">仮案</span></p>
+</div>
+<h3>通報が集中、報道は断片的</h3>
+<div class="t-body">
+<p>通報は集中するが、火災や事故は個別の事案として扱われる。発生から約12分で、断片的なニュース速報が流れ始める。</p>
+</div>
+</div>
+</div>
+<div class="t-step">
+<div class="t-card">
+<div class="t-meta">
+<p>12月17日 09:17　汐留｜正常<span class="t-tag">原典・ヘッドカノン・仮案</span></p>
+</div>
+<h3>第一報、発生から37分</h3>
+<div class="t-body">
+<p>汐留の放送局が、一連の事象を一つの災害として臨時ニュースで伝える。人体発火、現実性の不安定化、アノマリーの多発、次元崩壊、急な気温変化が報じられた。</p>
+</div>
+</div>
+</div>
+<div class="t-step">
+<div class="t-card">
+<div class="t-meta">
+<p>12月17日 09:30　大手町・お台場｜一部異常<span class="t-tag">原典</span></p>
+</div>
+<h3>インフラの反転</h3>
+<div class="t-body">
+<p>大手町で上下水道が逆流し、お台場では高圧電流が噴き上がって埋立地を壊す。当初は誤報や悪戯も疑われた。</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="t-head">
+<span id="ch2"></span>
+<div class="t-prog">
+<p><span aria-hidden="true" class="t-seg t-done">・</span><span aria-hidden="true" class="t-seg t-now">・</span><span aria-hidden="true" class="t-seg">・</span><span class="t-count">2/3章</span></p>
+</div>
+<h2>区部の喪失</h2>
+<div class="t-date">
+<p>2017年12月17日 10:30〜21:00</p>
+</div>
+<div class="t-legend">
+<p><span class="t-dot">●</span>出来事の地点　<span class="t-dot">◆</span>要石・結界　<span class="t-danger">■</span>23区（崩壊域）</p>
+</div>
+</div>
+<div class="t-chapter t-ch2" data-step="0">
+<div class="t-stage" aria-hidden="true">
+<div class="t-world">
+<div class="t-map">
+<div class="t-c t-cn">
+<div class="t-q t-at0">
+<span class="t-n">品川</span>
+</div>
+</div>
+<div class="t-c t-cf">
+<div class="t-q t-at1">
+<span class="t-n">埼玉県</span>
+</div>
+<div class="t-q t-at2">
+<span class="t-n">川越</span>
+</div>
+<div class="t-q t-at3">
+<span class="t-n">所沢</span>
+</div>
+<div class="t-q t-at4">
+<span class="t-n">町田</span>
+</div>
+<div class="t-q t-at5">
+<span class="t-n">神奈川県</span>
+</div>
+<div class="t-q t-at6">
+<span class="t-n">川崎</span>
+</div>
+<div class="t-q t-at7">
+<span class="t-n">横浜</span>
+</div>
+<div class="t-q t-at8">
+<span class="t-n">東京湾</span>
+</div>
+</div>
+<div class="t-m t-m0">
+<div class="t-p t-at16">
+<span class="t-l">浅草<span class="t-s">区画置換</span></span>
+</div>
+<div class="t-p t-at17 t-lt">
+<span class="t-l">秋葉原<span class="t-s">区画置換</span></span>
+</div>
+</div>
+<div class="t-m t-m1">
+<div class="t-p t-at18 t-lt">
+<span class="t-l">文京</span>
+</div>
+<div class="t-p t-at19 t-up">
+<span class="t-l">台東</span>
+</div>
+<div class="t-p t-at20">
+<span class="t-l">墨田</span>
+</div>
+<div class="t-p t-at21 t-lt">
+<span class="t-l">目黒</span>
+</div>
+<div class="t-p t-at22 t-lt">
+<span class="t-l">千代田（置換）</span>
+</div>
+</div>
+<div class="t-m t-m2">
+<div class="t-p t-at23">
+<span class="t-l">立川<span class="t-s">移転先</span></span>
+</div>
+<div class="t-p t-at24">
+<span class="t-l">さいたま<span class="t-s">移転先</span></span>
+</div>
+<div class="t-q t-at25">
+<span class="t-n t-danger">23区（崩壊域）</span>
+</div>
+</div>
+<div class="t-m t-ms">
+<div class="t-p t-at16 t-up">
+<span class="t-l">浅草</span>
+</div>
+<div class="t-p t-at17 t-lt">
+<span class="t-l">秋葉原</span>
+</div>
+<div class="t-p t-at18 t-lt">
+<span class="t-l">文京</span>
+</div>
+<div class="t-p t-at20">
+<span class="t-l">墨田</span>
+</div>
+<div class="t-p t-at21 t-lt">
+<span class="t-l">目黒</span>
+</div>
+</div>
+</div>
+</div>
+<div class="t-cap">
+<p>地図：地理院タイル等を加工｜出来事は創作</p>
+</div>
+</div>
+<div class="t-steps">
+<div class="t-step">
+<div class="t-card">
+<div class="t-meta">
+<p>12月17日 10:30　浅草・秋葉原｜GPS途絶<span class="t-tag">原典・仮案</span></p>
+</div>
+<h3>概念震災</h3>
+<div class="t-body">
+<p>浅草と秋葉原で区画が置き換わり、ライフラインとGPSが停止、火災が同時多発する。地盤の異常が時空と認知を揺らす「概念震災」と判明。</p>
+</div>
+</div>
+</div>
+<div class="t-step">
+<div class="t-card">
+<div class="t-meta">
+<p>12月17日 11:57　区部｜広域途絶<span class="t-tag">原典</span></p>
+</div>
+<h3>区部の機能停止</h3>
+<div class="t-body">
+<p>区部の大半で自治体が機能を失い、死者は4万人超。文京・墨田・台東・目黒と連絡が途絶し、千代田でも置換を確認。政府は都心の放棄に傾く。</p>
+</div>
+</div>
+</div>
+<div class="t-step">
+<div class="t-card">
+<div class="t-meta">
+<p>12月17日 21:00　首都圏｜広域途絶<span class="t-tag">オルタナ・仮案</span></p>
+</div>
+<h3>23区全域へ</h3>
+<div class="t-body">
+<p>崩壊は23区の全域に及び、旧区部は別の空間と化す。政府機能は立川やさいたまへ移り始め、多摩や隣県まで逃れれば助かると考えられていた。</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="t-head">
+<span id="ch3"></span>
+<div class="t-prog">
+<p><span aria-hidden="true" class="t-seg t-done">・</span><span aria-hidden="true" class="t-seg t-done">・</span><span aria-hidden="true" class="t-seg t-now">・</span><span class="t-count">3/3章</span></p>
+</div>
+<h2>関東へ</h2>
+<div class="t-date">
+<p>2017年12月18日〜19日</p>
+</div>
+<div class="t-legend">
+<p><span class="t-dot">●</span>出来事の地点　<span class="t-dot">◆</span>要石・結界　<span class="t-danger">■</span>23区（崩壊域）</p>
+</div>
+</div>
+<div class="t-chapter t-ch3" data-step="0">
+<div class="t-stage" aria-hidden="true">
+<div class="t-world">
+<div class="t-map">
+<div class="t-c t-cn">
+<div class="t-q t-at0">
+<span class="t-n">品川</span>
+</div>
+</div>
+<div class="t-c t-cf">
+<div class="t-q t-at1">
+<span class="t-n">埼玉県</span>
+</div>
+<div class="t-q t-at2">
+<span class="t-n">川越</span>
+</div>
+<div class="t-q t-at3">
+<span class="t-n">所沢</span>
+</div>
+<div class="t-q t-at4">
+<span class="t-n">町田</span>
+</div>
+<div class="t-q t-at5">
+<span class="t-n">神奈川県</span>
+</div>
+<div class="t-q t-at6">
+<span class="t-n">川崎</span>
+</div>
+<div class="t-q t-at7">
+<span class="t-n">横浜</span>
+</div>
+<div class="t-q t-at8">
+<span class="t-n">東京湾</span>
+</div>
+</div>
+<div class="t-m t-m0">
+<div class="t-p t-at26 t-ring t-down">
+<span class="t-l">パルス（模式）</span>
+</div>
+</div>
+<div class="t-m t-m1">
+<div class="t-p t-at23">
+<span class="t-l">立川<span class="t-s">再被災</span></span>
+</div>
+<div class="t-p t-at24">
+<span class="t-l">さいたま<span class="t-s">再被災</span></span>
+</div>
+</div>
+<div class="t-m t-m2">
+<div class="t-p t-at27">
+<span class="t-l">渋谷<span class="t-s">上空にビル群</span></span>
+</div>
+</div>
+<div class="t-m t-m3">
+<div class="t-p t-at26 t-ring t-down">
+<span class="t-l">融解域の拡大（模式）</span>
+</div>
+</div>
+<div class="t-m t-ms">
+<div class="t-p t-at23">
+<span class="t-l">立川</span>
+</div>
+<div class="t-p t-at24">
+<span class="t-l">さいたま</span>
+</div>
+<div class="t-p t-at27 t-down">
+<span class="t-l">渋谷</span>
+</div>
+<div class="t-q t-at25">
+<span class="t-n t-danger">23区（崩壊域）</span>
+</div>
+</div>
+</div>
+</div>
+<div class="t-cap">
+<p>地図：地理院タイル等を加工｜出来事は創作</p>
+</div>
+</div>
+<div class="t-steps">
+<div class="t-step">
+<div class="t-card">
+<div class="t-meta">
+<p>12月18日 10:00　関東｜広域途絶<span class="t-tag">オルタナ・メモ・仮案</span></p>
+</div>
+<h3>EVE量子パルス</h3>
+<div class="t-body">
+<p>区部からパルスが波状に広がる。現実性崩壊への対処を整えた地域を、人工物の溶解と消失という別の軸の被害が襲う。</p>
+</div>
+</div>
+</div>
+<div class="t-step">
+<div class="t-card">
+<div class="t-meta">
+<p>12月18日 15:00　立川・さいたま｜広域途絶<span class="t-tag">オルタナ・メモ・仮案</span></p>
+</div>
+<h3>移転先の再被災</h3>
+<div class="t-body">
+<p>現実錨を据えて持ちこたえるはずだった立川とさいたまが再び被災。避難者を受け入れた学校や病院も、市街地ごと失われる。</p>
+</div>
+</div>
+</div>
+<div class="t-step">
+<div class="t-card">
+<div class="t-meta">
+<p>12月19日 12:30　渋谷｜地図使用不能<span class="t-tag">原典</span></p>
+</div>
+<h3>ビルの豪雨</h3>
+<div class="t-body">
+<p>渋谷上空約4000mに1〜2km規模のビル群が転移し、落下し始める。GPSも地図も役に立たず、空路で脱出できたのはごく一部。</p>
+</div>
+</div>
+</div>
+<div class="t-step">
+<div class="t-card">
+<div class="t-meta">
+<p>12月19日 18:00　関東一円｜観測不能<span class="t-tag">オルタナ・メモ・仮案</span></p>
+</div>
+<h3>関東一円へ</h3>
+<div class="t-body">
+<p>融解域が区部の外へ広がる。崩壊は中心ほど密で、関東一帯で人工物の溶解と消失が続く。</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="t-end">
+<span id="end"></span>
+<h2>この記録について</h2>
+<div class="t-body">
+<p>本記事は二次創作です。出来事は架空で、実在の災害や報道ではありません。各段落の札は根拠の区分（原典・オルタナ・ヘッドカノン・メモ・仮案）です。</p>
+</div>
+<div class="t-sources">
+<p><a href="https://scp-jp.wikidot.com/tokyo-incidents">原典：「東京事変」（Ryu JP）</a></p>
+<p><a href="https://pseudo-scp-jp.wikidot.com/1998-tokyo-jihen-alternative">オルタナ：「東京事変・オルタナティヴ - 1998年」</a></p>
+<p><a href="https://github.com/Mishary-Misary/AD1998-Tokjo">本文と区分のデータ：AD1998-Tokjo（CC BY-SA 3.0）</a></p>
+</div>
+<div class="t-note">
+<p>地図は、国土地理院最適化ベクトルタイル（試験公開）と地球地図日本（国土地理院）を加工して作成。23区の外周は、国土数値情報（行政区域、国土交通省）を smartnews-smri が簡略化したものを加工。現在の地形で、作中の状態ではない。</p>
+</div>
+<span id="text"></span>
+<h2>テキスト版</h2>
+<div class="t-body">
+<p>地図と動きを使わず、全段落を順に読めます。</p>
+</div>
+<details><summary>テキスト版を開く</summary>
+<div class="t-entry">
+<h3>要石周辺で微小な崩壊</h3>
+<div class="t-meta">
+<p>12月17日 07:30　関東一円｜正常<span class="t-tag">メモ・仮案</span></p>
+</div>
+<div class="t-body">
+<p>12月17日（日）朝。鹿島・香取の要石や寛永寺など、老朽化したレイライン統御機構の周辺で、微小な崩壊が点々と起きる。観測網は異常と判定しなかった。（地点：寛永寺、神田明神、増上寺）</p>
+</div>
+</div>
+<div class="t-entry">
+<h3>都心で同時発生</h3>
+<div class="t-meta">
+<p>12月17日 08:40　都心｜正常<span class="t-tag">仮案</span></p>
+</div>
+<div class="t-body">
+<p>霊脈の結節点に溜まった歪みが都心で噴き出し、複数の地点で現実の融解が同時に始まる。発生を08:40と置く（仮案）。（地点：大手町、日比谷）</p>
+</div>
+</div>
+<div class="t-entry">
+<h3>通報が集中、報道は断片的</h3>
+<div class="t-meta">
+<p>12月17日 08:52　区部｜通報急増<span class="t-tag">仮案</span></p>
+</div>
+<div class="t-body">
+<p>通報は集中するが、火災や事故は個別の事案として扱われる。発生から約12分で、断片的なニュース速報が流れ始める。（地点：大手町、日比谷）</p>
+</div>
+</div>
+<div class="t-entry">
+<h3>第一報、発生から37分</h3>
+<div class="t-meta">
+<p>12月17日 09:17　汐留｜正常<span class="t-tag">原典・ヘッドカノン・仮案</span></p>
+</div>
+<div class="t-body">
+<p>汐留の放送局が、一連の事象を一つの災害として臨時ニュースで伝える。人体発火、現実性の不安定化、アノマリーの多発、次元崩壊、急な気温変化が報じられた。（地点：汐留）</p>
+</div>
+</div>
+<div class="t-entry">
+<h3>インフラの反転</h3>
+<div class="t-meta">
+<p>12月17日 09:30　大手町・お台場｜一部異常<span class="t-tag">原典</span></p>
+</div>
+<div class="t-body">
+<p>大手町で上下水道が逆流し、お台場では高圧電流が噴き上がって埋立地を壊す。当初は誤報や悪戯も疑われた。（地点：大手町、お台場）</p>
+</div>
+</div>
+<div class="t-entry">
+<h3>概念震災</h3>
+<div class="t-meta">
+<p>12月17日 10:30　浅草・秋葉原｜GPS途絶<span class="t-tag">原典・仮案</span></p>
+</div>
+<div class="t-body">
+<p>浅草と秋葉原で区画が置き換わり、ライフラインとGPSが停止、火災が同時多発する。地盤の異常が時空と認知を揺らす「概念震災」と判明。（地点：浅草、秋葉原）</p>
+</div>
+</div>
+<div class="t-entry">
+<h3>区部の機能停止</h3>
+<div class="t-meta">
+<p>12月17日 11:57　区部｜広域途絶<span class="t-tag">原典</span></p>
+</div>
+<div class="t-body">
+<p>区部の大半で自治体が機能を失い、死者は4万人超。文京・墨田・台東・目黒と連絡が途絶し、千代田でも置換を確認。政府は都心の放棄に傾く。（地点：文京、台東、墨田、目黒、千代田（置換））</p>
+</div>
+</div>
+<div class="t-entry">
+<h3>23区全域へ</h3>
+<div class="t-meta">
+<p>12月17日 21:00　首都圏｜広域途絶<span class="t-tag">オルタナ・仮案</span></p>
+</div>
+<div class="t-body">
+<p>崩壊は23区の全域に及び、旧区部は別の空間と化す。政府機能は立川やさいたまへ移り始め、多摩や隣県まで逃れれば助かると考えられていた。（地点：立川、さいたま）</p>
+</div>
+</div>
+<div class="t-entry">
+<h3>EVE量子パルス</h3>
+<div class="t-meta">
+<p>12月18日 10:00　関東｜広域途絶<span class="t-tag">オルタナ・メモ・仮案</span></p>
+</div>
+<div class="t-body">
+<p>区部からパルスが波状に広がる。現実性崩壊への対処を整えた地域を、人工物の溶解と消失という別の軸の被害が襲う。</p>
+</div>
+</div>
+<div class="t-entry">
+<h3>移転先の再被災</h3>
+<div class="t-meta">
+<p>12月18日 15:00　立川・さいたま｜広域途絶<span class="t-tag">オルタナ・メモ・仮案</span></p>
+</div>
+<div class="t-body">
+<p>現実錨を据えて持ちこたえるはずだった立川とさいたまが再び被災。避難者を受け入れた学校や病院も、市街地ごと失われる。（地点：立川、さいたま）</p>
+</div>
+</div>
+<div class="t-entry">
+<h3>ビルの豪雨</h3>
+<div class="t-meta">
+<p>12月19日 12:30　渋谷｜地図使用不能<span class="t-tag">原典</span></p>
+</div>
+<div class="t-body">
+<p>渋谷上空約4000mに1〜2km規模のビル群が転移し、落下し始める。GPSも地図も役に立たず、空路で脱出できたのはごく一部。（地点：渋谷）</p>
+</div>
+</div>
+<div class="t-entry">
+<h3>関東一円へ</h3>
+<div class="t-meta">
+<p>12月19日 18:00　関東一円｜観測不能<span class="t-tag">オルタナ・メモ・仮案</span></p>
+</div>
+<div class="t-body">
+<p>融解域が区部の外へ広がる。崩壊は中心ほど密で、関東一帯で人工物の溶解と消失が続く。</p>
+</div>
+</div>
+</details>
+</div>
 </main>
-<footer class="credit">
-  <p>原典：<a href="https://scp-jp.wikidot.com/tokyo-incidents">「東京事変」</a>（Ryu JP）。オルタナ：<a href="https://pseudo-scp-jp.wikidot.com/1998-tokyo-jihen-alternative">「東京事変・オルタナティヴ - 1998年」</a>。CC BY-SA 3.0。</p>
-  <p>地図：国土地理院最適化ベクトルタイル（試験公開）と地球地図日本（国土地理院）を加工して作成。23区の外周は、国土数値情報（行政区域、国土交通省）を smartnews-smri が簡略化したものを加工。現在の地形で、作中の状態ではない。</p>
-</footer>
+</div>
+</div>
 <script>
 (() => {
-  const stage = document.getElementById("stage");
-  const chapters = [...document.querySelectorAll(".ch")];
-  const tall = matchMedia("(min-height: 480px)");   // 低い画面は地図を固定しないので、静止図にする
-  let current = 0;
-  const activate = (i) => {
-    current = i;
-    if (tall.matches) stage.dataset.ch = i;
-    else delete stage.dataset.ch;
-    chapters.forEach((c, n) => n === i ? c.setAttribute("aria-current", "step") : c.removeAttribute("aria-current"));
+  const root = document.querySelector(".t-story");
+  const button = document.getElementById("motion");
+  const name = document.getElementById("chapter-name");
+  const toc = document.getElementById("toc");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const low = matchMedia("(max-height: 29.99rem)");
+  let stored = null;
+  try { stored = localStorage.getItem("t-motion"); } catch {}
+
+  // 端末の設定を初期値にする。ボタンで選んだ値があれば、それを使う
+  const still = () => (stored ? stored === "off" : reduce.matches);
+  const apply = () => {
+    root.classList.toggle("is-static", still() || low.matches || !("IntersectionObserver" in window));
+    button.setAttribute("aria-pressed", String(still()));
   };
-  // 画面を横切る細い線に触れた章が「今の章」。縦積みでは地図が上55%を使うので、線を下げる
-  const wide = matchMedia("(min-width: 840px)");
-  let io;
-  const watch = () => {
-    io?.disconnect();
-    const line = wide.matches ? 50 : 65;
-    io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => { if (e.isIntersecting) activate(chapters.indexOf(e.target)); });
-    }, { rootMargin: `-${line}% 0px -${99 - line}% 0px` });
-    chapters.forEach((c) => io.observe(c));
-  };
-  wide.addEventListener("change", watch);
-  tall.addEventListener("change", () => activate(current));
-  activate(0);
-  watch();
+  button.addEventListener("click", () => {
+    stored = still() ? "on" : "off";
+    try { localStorage.setItem("t-motion", stored); } catch {}
+    apply();
+  });
+  reduce.addEventListener("change", apply);
+  low.addEventListener("change", apply);
+  apply();
+
+  document.getElementById("toc-open").addEventListener("click", () => toc.showModal());
+  toc.addEventListener("click", (e) => { if (e.target.closest("a")) toc.close(); });
+
+  if (!("IntersectionObserver" in window)) return;
+  // 画面の中央を通る段落を、いまの段落にする
+  const chapters = [...root.querySelectorAll(".t-chapter")];
+  const middle = { rootMargin: "-50% 0px -50% 0px" };
+  const steps = new IntersectionObserver((list) => {
+    for (const { target, isIntersecting } of list) {
+      if (!isIntersecting) continue;
+      const chapter = target.closest(".t-chapter");
+      chapter.dataset.step = [...chapter.querySelectorAll(".t-step")].indexOf(target);
+    }
+  }, middle);
+  root.querySelectorAll(".t-step").forEach((s) => steps.observe(s));
+
+  const titles = new IntersectionObserver((list) => {
+    for (const { target, isIntersecting } of list) {
+      if (!isIntersecting) continue;
+      const id = target.matches(".t-chapter") ? "ch" + (chapters.indexOf(target) + 1) : target.matches(".t-cover") ? "top" : "end";
+      const link = toc.querySelector(`a[href="#${id}"]`);
+      const text = id.startsWith("ch") ? link.textContent : "東京事変";
+      if (name.textContent !== text) name.textContent = text;
+      toc.querySelectorAll("a").forEach((a) => a.setAttribute("aria-current", String(a === link)));
+    }
+  }, middle);
+  root.querySelectorAll(".t-cover, .t-chapter, .t-end").forEach((s) => titles.observe(s));
 })();
 </script>
 </body>

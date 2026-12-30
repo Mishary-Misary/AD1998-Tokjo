@@ -10,19 +10,25 @@
 
 ## 見本
 
-どれもサーバなしで開ける。中身は東京事変の4章（本文と地点はこのリポジトリの公開データ）。
+どれもサーバなしで開ける。01と02は、[設計書](09-ui-design-spec.md)に沿った全画面・常時ダークの記事（東京事変の3章・12段落）。03と04は技法だけの小さな見本。
 
 | ファイル | 見られるもの |
 | --- | --- |
 | [wikidot-minimal.txt](examples/wikidot-minimal.txt) | Wikidot に貼るソース。CSS だけで、地図がスクロールに連動する |
-| [01-css-only.html](examples/01-css-only.html) | 上のソースをブラウザ用に簡易変換したもの（生成物） |
-| [02-html-js.html](examples/02-html-js.html) | JavaScript で章を検出して切り替える |
+| [01-css-only.html](examples/01-css-only.html) | 上のソースの模擬表示（生成物） |
+| [02-html-js.html](examples/02-html-js.html) | JavaScript 版。段落を検出して切り替える。動きの切り替えと目次ダイアログつき |
 | [03-animation-timeline.html](examples/03-animation-timeline.html) | `animation-timeline` のレシピ3つ |
 | [04-css-flyto.html](examples/04-css-flyto.html) | CSS だけの fly-to。章が変わると時間で飛ぶ |
 
-02〜04 は、見た目を [common.css](examples/common.css) で共有する。各ファイルに残るのは、その回の技法だけ。
+wikidot-minimal.txt と 02-html-js.html は生成物。[make_story.py](examples/tools/make_story.py) と、同じ場所の `story*.css`、`story.js` を直して作り直す。
 
-道具は [examples/tools/](examples/tools/)。[camera-editor.html](examples/tools/camera-editor.html)（構図をドラッグで決める）、`make_camera.py` と `make_keyframes.py`（章の構図から CSS を作る）、`make_map.py`（[svgkit](../Japan_map_svg/svgkit/) の出力から見本の地図を作る）、`wikidot_to_html.py`（簡易変換）。
+```
+cd examples
+python3 -I tools/make_story.py                     # node が必要
+python3 -I tools/wikidot_preview.py wikidot-minimal.txt 01-css-only.html
+```
+
+ほかの道具：[camera-editor.html](examples/tools/camera-editor.html)（構図をドラッグで決める）、`make_camera.py` と `make_keyframes.py`（章の構図から CSS を作る）、`make_map.py`（[svgkit](../Japan_map_svg/svgkit/) の出力から地図を作る）。
 
 ## 記事テンプレートに組み込む
 
@@ -47,12 +53,13 @@ python3 -I tools/wikidot_preview.py wikidot-article.txt wikidot-article.preview.
 | [05-animation-timeline.md](05-animation-timeline.md) | `animation-timeline` の使い方 |
 | [06-animation-ideas.md](06-animation-ideas.md) | 演出の案 |
 | [07-camera-editor.md](07-camera-editor.md) | カメラ位置エディタ |
-| [08-design.md](08-design.md) | 見本の見た目の決まり（6つのデザインシステムとの対応） |
+| [08-design.md](08-design.md) | 見本の実装と、設計書から外れた所 |
+| [09-ui-design-spec.md](09-ui-design-spec.md) | UI設計書（値と決まりの正） |
 
 ## 確かめた範囲
 
 - 確かめたのは Chromium だけ。
-- 地図を3層にしたので、以前より重い。CPUを絞った測定で、ときどきコマが遅れる（[03 の§8](03-wikidot-css-only.md)）。
+- CPUを4分の1に絞った画面なしの Chromium で、コマ間隔は中央値約17ms、95%点約30ms。
 - **本物の Wikidot、Safari、Firefox、実機のスマホは未確認。**
 
 `scrollytelling/index.html` は、旧URLから地図へ飛ばす転送ページなので消さない。

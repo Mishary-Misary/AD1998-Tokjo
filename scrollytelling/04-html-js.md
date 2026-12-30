@@ -21,61 +21,30 @@
 
 迷ったら、**①で作り始め、足りない所だけ③か⑤を足す**。
 
-## 1. 最小例の読み解き（①）
+## 1. 見本の読み解き（①）
 
-[02-html-js.html](examples/02-html-js.html) は、次の4つでできている。共通の見た目は [common.css](examples/common.css)。
+[02-html-js.html](examples/02-html-js.html) は [make_story.py](examples/tools/make_story.py) の出力で、CSS と JavaScript を1ファイルに持つ。見た目は Wikidot版と共通（[03 の§2](03-wikidot-css-only.md)）。
 
-### 1.1 固定と並べ方（CSS）
+### 1.1 基本は静的
 
-```css
-.stage { position: sticky; top: 0; height: 55svh; }   /* 狭い画面：地図が上、本文が下 */
-.ch    { min-height: 45svh; }
-@media (min-width: 840px) { /* 地図と本文を左右に並べる */ }
-```
+`.t-story` に `is-static` が付いた状態が基本で、JavaScript が外した時だけ舞台を固定してカードを重ねる。JavaScript が動かなくても、図と本文が順に読める。
 
-本文を地図に重ねない。重ねると、地点が本文の下に隠れる。`<main>` や `<section>`、見出しなど、意味のある要素で書く。
-
-### 1.2 章の検出（IntersectionObserver）
+### 1.2 段落の検出（IntersectionObserver）
 
 ```js
-io = new IntersectionObserver((entries) => {
-  entries.forEach((e) => { if (e.isIntersecting) activate(chapters.indexOf(e.target)); });
-}, { rootMargin: `-${line}% 0px -${99 - line}% 0px` });
+const steps = new IntersectionObserver((list) => { /* 章に data-step を書く */ },
+  { rootMargin: "-50% 0px -50% 0px" });
 ```
 
-- `rootMargin` で、監視する領域を画面を横切る細い線にする。この線に触れた章が今の章。
-- 線は、左右に並ぶ時は画面の中央（50%）、上下に積む時は本文の側（65%）に置く。
+画面の中央を通る段落が、いまの段落になる。章名の更新と目次の `aria-current` も同じ方法。
 
 ### 1.3 状態の反映（data属性）
 
-```js
-stage.dataset.ch = i;
-```
-
-JavaScript は章の番号を書くだけで、構図・地点・進行バーは CSS が決める。
-
-```css
-.stage[data-ch="1"] .map { left: -261.54%; top: -122.08%; width: 466.67%; height: 466.67%; }
-.stage[data-ch="1"] .m1  { opacity: 1; }
-```
-
-数字の作り方は [03 の§4](03-wikidot-css-only.md)。`data-ch` が付かない（JavaScript が動かない）時は、全地点を見せた静止図になる。
+JavaScript は章に `data-step` を書くだけで、カメラと地点は CSS が決める。移動は1000ms以下の `transition`。
 
 ### 1.4 視差を減らす設定
 
-```css
-@media (prefers-reduced-motion: no-preference) { .map { transition: left .3s, top .3s, width .3s, height .3s; } }
-```
-
-補間は、この条件の中だけに書く。条件の外では、状態が即座に切り替わる。
-
-### 1.5 連続量が要る時
-
-読み進めに比例する値（進行バーなど）は、`scroll` を `requestAnimationFrame` で間引いて CSS 変数に書く。見本は章の区切りだけなので、使っていない。
-
-```js
-addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
-```
+端末の設定を初期値にし、「動きを減らす」ボタンで変えられる。選んだ値は `localStorage` に保存し、保存できなくても動く。
 
 ## 2. Scrollama で書く場合（未検証）
 

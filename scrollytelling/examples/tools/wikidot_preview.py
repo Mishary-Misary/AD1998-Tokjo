@@ -1,8 +1,8 @@
 """Wikidot のソースを、Sigma-9 とテーマの CSS を当てた1枚の HTML にする（手元の確認用）。
 
 本物の Wikidot の変換ではない。対応する書き方は次だけ。
-  [[module CSS]]（中の @import も）、[[div]] [[div_]] [[span]]、見出し ++、----、**太字**、
-  [URL 名前]、[*URL 名前]、[# 名前]。[[include]] は飛ばす。
+  [[module CSS]]（中の @import も）、[[div]] [[div_]] [[span]]、[[collapsible]]、見出し ++、----、**太字**、
+  [URL 名前]、[*URL 名前]、[# 名前]、アンカー [[# id]] と [#id 名前]。[[include]] は飛ばす。
 段落は本物と同じように <p> で包む（[[div]] の中の1行も <p> になる前提で CSS を書くため）。
 
 使い方:
@@ -55,7 +55,9 @@ def inline(line):
     s = html.escape(line, quote=False)
     s = re.sub(r"\[\[span([^\]]*)\]\]", r"<span\1>", s).replace("[[/span]]", "</span>")
     s = re.sub(r"\[\*?(https?://\S+) ([^\]]+)\]", r'<a href="\1">\2</a>', s)
+    s = re.sub(r"\[\[# ([\w-]+)\]\]", r'<a name="\1"></a>', s)
     s = re.sub(r"\[# ([^\]]*)\]", r'<a href="#">\1</a>', s)
+    s = re.sub(r"\[(#[\w-]+) ([^\]]+)\]", r'<a href="\1">\2</a>', s)
     return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
 
 
@@ -78,7 +80,19 @@ for line in src.split("\n"):
             continue
         opening = re.fullmatch(r"\[\[div_?(\s[^\]]*)?\]\]", part)
         heading = re.match(r"(\+{1,6})\s+(.*)", part)
-        if opening:
+        fold = re.fullmatch(r'\[\[collapsible show="([^"]*)" hide="([^"]*)"\]\]', part)
+        if fold:
+            # 本物と同じ構造。開閉だけ、模擬表示用の小さなスクリプトで動かす
+            flush()
+            show, hide = (html.escape(t) for t in fold.groups())
+            link = '<a class="collapsible-block-link" href="javascript:;" onclick="fold(this)">{}</a>'
+            out.append(f'<div class="collapsible-block"><div class="collapsible-block-folded">{link.format(show)}</div>'
+                       f'<div class="collapsible-block-unfolded" style="display:none"><div class="collapsible-block-unfolded-link">{link.format(hide)}</div>'
+                       '<div class="collapsible-block-content">')
+        elif part == "[[/collapsible]]":
+            flush()
+            out.append("</div></div></div>")
+        elif opening:
             flush()
             out.append(f"<div{opening.group(1) or ''}>")
         elif part == "[[/div]]":
@@ -113,6 +127,8 @@ page = f"""<!DOCTYPE html>
 <div id="content-wrap"><div id="main-content"><div id="page-title">模擬表示</div>
 <div id="page-content">
 {chr(10).join(out)}
+<script>function fold(a){{const b=a.closest(".collapsible-block"),f=b.children[0],u=b.children[1],open=u.style.display==="none";
+u.style.display=open?"block":"none";f.style.display=open?"none":"block"}}</script>
 </div></div></div>
 </div></div></div></body></html>
 """

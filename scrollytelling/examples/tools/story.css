@@ -1,0 +1,167 @@
+/* ===== 基本形（静的レイアウト）：非対応、動きを減らす、低い画面はこのまま ===== */
+.t-story{
+  --bg:#121417; --surface:#1D2025; --surface-raised:#282C33; --selected:#1E2F47;
+  --text:#ECEEF2; --text-secondary:#B4BAC4;
+  --primary:#8AB8F5; --primary-hover:#A8CBF8; --on-primary:#0B1F38;
+  --border:#363B43; --border-strong:#858D9A; --danger:#FFB4AB;
+  --s1:.25rem; --s2:.5rem; --s3:.75rem; --s4:1rem; --s6:1.5rem;
+  --s8:2rem; --s12:3rem; --s16:4rem; --s24:6rem;
+  container:story / inline-size; color-scheme:dark; position:relative;
+  background:var(--bg); color:var(--text); line-break:strict; overflow-wrap:anywhere;
+  font:400 1rem/1.75rem system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif}
+.t-story *{box-sizing:border-box}
+.t-story p{margin:0; padding:0}
+#page-content .t-story :is(h1,h2,h3){margin:0; padding:0; min-height:0; border:0; background:none; color:var(--text);
+  font-family:inherit; font-weight:600; letter-spacing:0; text-align:left; text-shadow:none; text-wrap:balance; clear:none}
+#page-content .t-story h1{font-size:2.5rem; line-height:3rem}
+#page-content .t-story h2{font-size:1.75rem; line-height:2.25rem}
+#page-content .t-story h3{font-size:1.25rem; line-height:1.75rem; margin:var(--s1) 0 var(--s2)}
+#page-content .t-story a, #page-content .t-story a:visited{color:var(--primary); background:transparent; text-decoration:underline; text-underline-offset:.25rem}
+#page-content .t-story a:focus-visible, .t-story :focus-visible{outline:2px solid var(--primary); outline-offset:2px}
+.t-story a[name]{scroll-margin-top:var(--s16)}
+
+/* アプリバー */
+.t-bar{position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:var(--s2);
+  min-height:var(--s12); padding:env(safe-area-inset-top) max(var(--s2),env(safe-area-inset-right)) 0 max(var(--s2),env(safe-area-inset-left));
+  background:rgb(29 32 37/.92)}
+.t-bar-title{display:none; font-size:.875rem; font-weight:600; line-height:1.25rem}
+.t-links{margin-left:auto}
+.t-links p{display:flex; gap:var(--s2)}
+#page-content .t-bar a, .t-btn{display:inline-flex; align-items:center; justify-content:center; min-width:var(--s12); min-height:var(--s12);
+  padding:0 var(--s3); border:0; border-radius:var(--s1); outline:1px solid var(--border-strong); outline-offset:-1px;
+  background:transparent; color:var(--text); font:600 .875rem/1.25rem system-ui,sans-serif; text-decoration:none; cursor:pointer}
+#page-content .t-bar a:visited{color:var(--text)}
+#page-content .t-bar a:hover, .t-btn:hover{background:var(--surface-raised)}
+#page-content .t-bar a:active, .t-btn:active, .t-btn[aria-pressed="true"]{background:var(--selected)}
+.t-btn[aria-pressed="true"]{outline:2px solid var(--primary)}
+.t-bar .collapsible-block-link{white-space:nowrap}
+#page-content .t-bar .collapsible-block-content{position:absolute; top:100%; left:var(--s2); width:calc(100% - var(--s4)); max-width:25rem;
+  padding:var(--s2); border-radius:var(--s3); background:var(--surface-raised); outline:1px solid var(--border-strong)}
+.t-bar .collapsible-block-content br{display:none}
+#page-content .t-bar .collapsible-block-content a{display:flex; justify-content:flex-start; outline:0}
+
+/* 地図。world は被写体を置く点を中心にした正方形。map の位置と大きさがカメラ */
+.t-world{--ws:100cqw; position:absolute; left:50%; top:50%; width:var(--ws); height:var(--ws);
+  margin:calc(var(--ws) / -2) 0 0 calc(var(--ws) / -2)}
+#page-content .t-world, #page-content .t-map{max-width:none}
+.t-map{position:absolute;
+  background:URL_BASE 0 0/100% 100% no-repeat}
+.t-map:before, .t-map:after{content:""; position:absolute; left:0; top:0; width:100%; height:100%}
+.t-map:before{background:URL_NEAR 0 0/100% 100% no-repeat}
+.t-map:after{opacity:0; background:URL_AREA 0 0/100% 100% no-repeat}
+.t-c, .t-m{position:absolute; left:0; top:0; width:100%; height:100%}
+.t-m{z-index:1; opacity:0}
+.t-ms{opacity:1}
+.t-q, .t-p{position:absolute; width:0; height:0}
+.t-n{position:absolute; left:0; top:0; translate:-50% -50%; white-space:nowrap; font-size:.75rem; line-height:1.25rem; color:var(--text-secondary);
+  text-shadow:0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 4px var(--bg)}
+.t-n.t-danger, .t-danger{color:var(--danger); font-weight:600}
+.t-p:before{content:""; position:absolute; left:-8px; top:-8px; width:12px; height:12px; border-radius:50%;
+  background:var(--primary); border:2px solid var(--bg); box-sizing:content-box}
+.t-node:before{left:-6px; top:-6px; width:8px; height:8px; border-radius:0; rotate:45deg}
+.t-ring:before, .t-ring:after{content:""; position:absolute; left:-48px; top:-48px; width:96px; height:96px; border-radius:50%;
+  background:transparent; border:2px solid var(--danger); box-sizing:border-box}
+.t-ring:after{left:-96px; top:-96px; width:192px; height:192px; border-width:1px}
+.t-l{position:absolute; left:12px; top:-12px; width:max-content; font-size:.875rem; font-weight:600; line-height:1.25rem; color:var(--text);
+  text-shadow:0 0 2px var(--bg), 0 0 2px var(--bg), 0 0 4px var(--bg), 0 0 4px var(--bg)}
+.t-s{display:block; font-weight:400}
+.t-lt .t-l{left:auto; right:12px; text-align:right}
+.t-up .t-l{left:-8px; top:-32px}
+.t-down .t-l{left:-24px; top:8px}
+.t-ring .t-l{left:-64px; top:-124px; color:var(--danger)}
+.t-cap{position:absolute; left:var(--s2); bottom:var(--s2); padding:0 var(--s2); border-radius:var(--s1);
+  background:rgb(29 32 37/.92); font-size:.75rem; line-height:1.25rem; color:var(--text-secondary)}
+
+/* 表紙 */
+.t-cover{position:relative; display:flex; flex-direction:column; justify-content:flex-end; min-height:36rem; overflow:hidden}
+.t-cover .t-world{--ws:max(112cqw,22rem); top:9rem}
+.t-cover .t-map:after{opacity:1}
+.t-cover .t-cn{opacity:0}
+.t-veil{position:relative; z-index:2; padding:var(--s8) var(--s4) var(--s12); background:rgb(18 20 23/.86)}
+#page-content .t-inner{max-width:40rem; margin:0 auto}
+#page-content .t-veil{max-width:100%}
+.t-kind{margin-bottom:var(--s2)}
+.t-kind .t-tag{margin-left:0}
+.t-start{margin-top:var(--s6)}
+#page-content .t-start a, #page-content .t-start a:visited{display:inline-flex; align-items:center; min-height:var(--s12); padding:0 var(--s6);
+  border-radius:var(--s1); background:var(--primary); color:var(--on-primary); font-weight:600; text-decoration:none}
+#page-content .t-start a:hover{background:var(--primary-hover)}
+.t-hint{margin-top:var(--s4); font-size:.875rem; line-height:1.25rem; color:var(--text-secondary)}
+
+/* 章扉 */
+#page-content .t-head{max-width:40rem; margin:0 auto; padding:var(--s12) var(--s4)}
+.t-prog{margin-bottom:var(--s3)}
+.t-prog p{display:flex; align-items:center; gap:var(--s1)}
+.t-seg{display:block; width:var(--s8); height:4px; overflow:hidden; font-size:0; background:var(--border-strong)}
+.t-done{background:var(--primary)}
+.t-now{height:8px; background:var(--primary)}
+.t-count{margin-left:var(--s2); font-size:.875rem; line-height:1.25rem; font-variant-numeric:tabular-nums}
+.t-date, .t-legend{margin-top:var(--s2); font-size:.875rem; line-height:1.25rem; color:var(--text-secondary)}
+.t-legend{font-size:.75rem}
+.t-dot{margin-right:var(--s1); color:var(--primary)}
+.t-legend .t-danger{margin-right:var(--s1)}
+
+/* 舞台と段落 */
+.t-chapter{position:relative}
+#page-content .t-stage{position:relative; width:100%; max-width:40rem; margin:0 auto; aspect-ratio:4/3; max-height:80vh; overflow:hidden; background:var(--bg)}
+.t-stage .t-world{--ws:min(100cqw,40rem,104vh)}
+.t-step{--cols:4; --gutter:var(--s4); --margin:var(--s4);
+  display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); column-gap:var(--gutter);
+  width:100%; margin:0 auto; padding:var(--s4) max(var(--margin),env(safe-area-inset-right)) var(--s4) max(var(--margin),env(safe-area-inset-left))}
+#page-content .t-step{max-width:90rem}
+.t-card{grid-column:1/-1; padding:var(--s4); border-radius:var(--s3); background:rgb(29 32 37/.92);
+  outline:1px solid var(--border); outline-offset:-1px}
+.t-meta{font-size:.875rem; line-height:1.5rem; color:var(--text-secondary); font-variant-numeric:tabular-nums}
+.t-tag{display:inline-block; margin-left:var(--s2); padding:0 var(--s2); border-radius:var(--s1);
+  outline:1px solid var(--border-strong); outline-offset:-1px; font-size:.75rem; line-height:1.5rem; color:var(--text-secondary)}
+
+/* 終幕とテキスト版 */
+#page-content .t-end{max-width:40rem; margin:0 auto; padding:var(--s12) var(--s4)}
+.t-end .t-body{margin-top:var(--s2)}
+.t-sources{margin-top:var(--s4); font-size:.875rem; line-height:1.5rem}
+.t-sources a{display:inline-block; padding:var(--s3) 0}
+.t-note{margin-top:var(--s2); margin-bottom:var(--s12); font-size:.75rem; line-height:1.25rem; color:var(--text-secondary)}
+.t-end :is(.collapsible-block-link,summary){display:inline-flex; align-items:center; min-height:var(--s12); margin-top:var(--s2); padding:0 var(--s4);
+  border-radius:var(--s1); outline:1px solid var(--border-strong); outline-offset:-1px; font-size:.875rem; font-weight:600; cursor:pointer}
+#page-content .t-story .t-end .collapsible-block-link{color:var(--text); text-decoration:none}
+.t-entry{margin-top:var(--s8)}
+
+@container story (min-width:37.5rem){  /* 600 */
+  .t-bar-title{display:block}
+  #page-content .t-story h1{font-size:3.5rem; line-height:4.5rem}
+  #page-content .t-story h2{font-size:2rem; line-height:2.75rem}
+  #page-content .t-head{padding-top:var(--s16); padding-bottom:var(--s16)}
+  .t-step{--cols:8; --gutter:var(--s6); --margin:var(--s6)}
+  .t-card{grid-column:2/span 6; justify-self:center; width:100%; padding:var(--s6)}
+  #page-content .t-card{max-width:30rem}
+}
+@container story (min-width:52.5rem){  /* 840 */
+  .t-step{--cols:12}
+  .t-card{grid-column:1/span 6; justify-self:start}
+  /* 表紙：題は左の面に、地図の中心は右に置く */
+  .t-cover{justify-content:center}
+  .t-cover .t-world{--ws:min(72cqw,100vh); left:72%; top:50%}
+  #page-content .t-veil{width:50%; margin-left:var(--s6); padding:var(--s8); border-radius:var(--s3)}
+}
+@container story (min-width:75rem){    /* 1200 */
+  #page-content .t-story h1{font-size:4.5rem; line-height:5.5rem}
+  #page-content .t-story h2{font-size:2.5rem; line-height:3.25rem}
+  #page-content .t-story h3{font-size:1.5rem; line-height:2rem}
+  #page-content .t-head{padding-top:var(--s24); padding-bottom:var(--s24)}
+  .t-step{--margin:var(--s8)}
+  .t-card{grid-column:1/span 5}
+}
+
+@media (prefers-contrast:more),(prefers-reduced-transparency:reduce){
+  .t-bar, .t-card, .t-cap{background:var(--surface)}
+  .t-veil{background:var(--bg)}
+}
+@media (forced-colors:active){
+  .t-card, .t-tag{outline:1px solid CanvasText}
+  .t-p:before{background:CanvasText}
+}
+@media print{
+  .t-story{--bg:#FFFFFF; --surface:#FFFFFF; --text:#1A1D21; --text-secondary:#4A515C; --primary:#0B5CAD; --danger:#B3261E; color-scheme:light}
+  .t-bar, .t-stage, .t-cover .t-world{display:none}
+  .t-card{background:var(--surface)}
+}
