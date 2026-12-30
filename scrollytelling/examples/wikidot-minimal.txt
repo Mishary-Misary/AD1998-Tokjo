@@ -218,8 +218,8 @@
   .t-story:not(.is-static) :is(.t-stage,.t-steps){grid-area:1/1; min-width:0}
   #page-content .t-story:not(.is-static) .t-stage{position:sticky; top:0; z-index:0; align-self:start; max-width:none; max-height:none;
     height:100vh; height:100svh; aspect-ratio:auto}
-  /* compact と medium：被写体はバーの下端と画面高48%の中間 */
-  .t-story:not(.is-static) .t-stage .t-world{--ws:min(max(112cqw,20rem),64vh); --ws:min(max(112cqw,20rem),64svh); top:calc(1.5rem + 24%)}
+  /* compact と medium：被写体は画面の中央のやや上。カードはスクロールで通り過ぎるので、止まる位置での重なりは避けない */
+  .t-story:not(.is-static) .t-stage .t-world{--ws:min(max(112cqw,20rem),64vh); --ws:min(max(112cqw,20rem),64svh); top:46%}
   .t-story:not(.is-static) .t-cap{top:3.5rem; bottom:auto}
   .t-story:not(.is-static) .t-steps{position:relative; z-index:2}
   .t-story:not(.is-static) .t-step{min-height:100vh; min-height:100svh; align-content:end; padding-top:var(--s16); padding-bottom:var(--s6)}
