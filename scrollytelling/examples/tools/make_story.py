@@ -1,6 +1,6 @@
 """全画面・常時ダーク版の記事を作る（設計書 ../../09-ui-design-spec.md）。
 
-  ../wikidot-minimal.txt   Wikidot 用（CSSのみ。スクロール連動は animation-timeline）
+  ../wikidot-minimal.txt   Wikidot 用（CSSのみ。animation-timeline で段落番号を作り、スタイルクエリで fly-to）
   ../02-html-js.html       自前サイト用（IntersectionObserver。動きの切り替えと目次ダイアログ）
 
 本文・時刻・根拠は tokyo-incident-map/data/story.js から読む（書き写さない）。
@@ -17,7 +17,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent
 sys.path.insert(0, str(HERE))
-from make_keyframes import build as keyframes  # noqa: E402
 from make_map import data_uri, place  # noqa: E402
 
 STORY_JS = HERE.parents[2] / "tokyo-incident-map/data/story.js"
@@ -46,32 +45,36 @@ WIDE = (139.66, 35.715, 1.38)
 
 CHAPTERS = [
     dict(title="発生の朝", date="2017年12月17日（日）07:30〜09:30", steps=[
-        dict(src="要石周辺で微小な崩壊", cam=(139.762, 35.690, 4.0), marks=[
+        dict(src="要石周辺で微小な崩壊", cam=(139.766, 35.702, 7.0), marks=[
             P("寛永寺", 139.7740, 35.7214, "lt", kind="node"), P("神田明神", 139.7679, 35.7020, "", kind="node"),
             P("増上寺", 139.7483, 35.6575, "", kind="node")]),
-        dict(src="都心で同時発生", cam=(139.761, 35.681, 4.67), marks=[OTEMACHI, HIBIYA]),
-        dict(src="通報が集中、報道は断片的", cam=(139.752, 35.680, 2.5), marks=[OTEMACHI, P("日比谷", 139.7580, 35.6740)]),
-        dict(src="第一報、発生から37分", cam=(139.760, 35.664, 4.67), marks=[P("汐留", 139.7600, 35.6640, "", "第一報")]),
-        dict(src="インフラの反転", cam=(139.766, 35.657, 3.6), marks=[
+        dict(src="都心で同時発生", cam=(139.761, 35.680, 11.0), marks=[OTEMACHI, HIBIYA]),
+        dict(src="通報が集中、報道は断片的", cam=(139.752, 35.682, 4.5), marks=[OTEMACHI, P("日比谷", 139.7580, 35.6740)]),
+        dict(src="第一報、発生から37分", cam=(139.760, 35.664, 11.0), marks=[P("汐留", 139.7600, 35.6640, "", "第一報")]),
+        dict(src="インフラの反転", cam=(139.7695, 35.657, 6.0), marks=[
             P("大手町", 139.7640, 35.6865, "lt", "上下水道の逆流"), P("お台場", 139.7750, 35.6280, "", "電流の噴出")]),
     ], still=dict(cam=(139.762, 35.668, 3.2), marks=[
         P("大手町", 139.7640, 35.6865), HIBIYA, P("汐留", 139.7600, 35.6640), P("お台場", 139.7750, 35.6280),
         P("寛永寺", 139.7740, 35.7214, "lt", kind="node")])),
     dict(title="区部の喪失", date="2017年12月17日 10:30〜21:00", steps=[
-        dict(src="概念震災", cam=(139.785, 35.705, 4.67), marks=[ASAKUSA, AKIBA]),
-        dict(src="区部の機能停止", cam=(139.755, 35.682, 2.6), area=True, marks=[
+        dict(src="概念震災", cam=(139.785, 35.705, 9.0), marks=[ASAKUSA, AKIBA]),
+        dict(src="区部の機能停止", cam=(139.755, 35.682, 3.6), area=True, marks=[
             P("文京", 139.7520, 35.7180, "lt"), P("台東", 139.7850, 35.7170, "up"), P("墨田", 139.8150, 35.7100),
             P("目黒", 139.6980, 35.6340, "lt"), P("千代田（置換）", 139.7530, 35.6940, "lt")]),
-        dict(src="23区全域へ", cam=WIDE, area=True, marks=[TACHIKAWA, SAITAMA, WARDS]),
+        dict(src="23区全域へ", cam=(139.700, 35.690, 2.2), area=True, marks=[WARDS]),
     ], still=dict(cam=(139.760, 35.688, 2.8), area=True, marks=[
         P("浅草", 139.7966, 35.7118, "up"), P("秋葉原", 139.7731, 35.6984, "lt"), P("文京", 139.7520, 35.7180, "lt"),
         P("墨田", 139.8150, 35.7100), P("目黒", 139.6980, 35.6340, "lt")])),
     dict(title="関東へ", date="2017年12月18日〜19日", steps=[
-        dict(src="EVE量子パルス", cam=WIDE, area=True, marks=[P("パルス（模式）", 139.700, 35.690, "down", kind="ring")]),
-        dict(src="移転先の再被災", cam=(139.520, 35.800, 2.0), area=True, marks=[
-            P("立川", 139.4137, 35.6979, "", "再被災"), P("さいたま", 139.6239, 35.9064, "", "再被災")]),
-        dict(src="ビルの豪雨", cam=(139.7016, 35.658, 4.67), marks=[P("渋谷", 139.7016, 35.6580, "", "上空にビル群")]),
-        dict(src="関東一円へ", cam=WIDE, area=True, marks=[
+        dict(src="EVE量子パルス", cam=(139.700, 35.690, 2.2), area=True, marks=[
+            P("パルス（模式）", 139.700, 35.690, "down", kind="ring")]),
+        # 1つの出来事を2段落に分け、立川からさいたまへ飛ぶ（part は本文の何文目か）
+        dict(src="移転先の再被災", part=0, cam=(139.4137, 35.6979, 5.5), area=True, marks=[
+            P("立川", 139.4137, 35.6979, "", "再被災")]),
+        dict(src="移転先の再被災", part=1, cam=(139.6239, 35.9064, 5.5), area=True, marks=[
+            P("さいたま", 139.6239, 35.9064, "", "再被災")]),
+        dict(src="ビルの豪雨", cam=(139.7016, 35.658, 11.0), marks=[P("渋谷", 139.7016, 35.6580, "", "上空にビル群")]),
+        dict(src="関東一円へ", cam=(139.660, 35.715, 1.5), area=True, marks=[
             P("融解域の拡大（模式）", 139.700, 35.690, "down", kind="ring")]),
     ], still=dict(cam=WIDE, area=True, marks=[
         P("立川", 139.4137, 35.6979), P("さいたま", 139.6239, 35.9064), P("渋谷", 139.7016, 35.6580, "down"), WARDS])),
@@ -94,7 +97,29 @@ MAP_CREDIT = ("地図は、国土地理院最適化ベクトルタイル（試�
 
 
 def near(s):
-    return s >= 2.2
+    return s >= 3
+
+
+# fly-to の「引き」の深さを決める基準（幅390pxの端末）：world の一辺と、移動の両端が入る画面上の距離
+REF_WORLD, REF_SPAN = 437, 300
+
+
+def dip(a, b):
+    """a から b へ移る途中で、倍率に何を掛けて引くか（1なら引かない）。"""
+    (ax, ay), (bx, by) = place(a[0], a[1]), place(b[0], b[1])
+    dist = ((ax - bx) ** 2 + (ay - by) ** 2) ** 0.5
+    if dist < 1e-6:
+        return 1
+    need = REF_SPAN / (dist * REF_WORLD)  # 両端が1画面に入る倍率
+    if need >= min(a[2], b[2]):
+        return 1                           # 近い移動は引かない（引きの描画は重い）
+    return min(0.92, max(need, 1.6) / ((a[2] + b[2]) / 2))
+
+
+def arrival_dip(steps, i):
+    """段落 i に着く動きの深さ。CSS は進む向きが分からないので、前後どちらから来ても足りる深さにする。"""
+    around = [steps[k]["cam"] for k in (i - 1, i + 1) if 0 <= k < len(steps)]
+    return round(min(dip(c, steps[i]["cam"]) for c in around), 2)
 
 
 def cam_css(cam):
@@ -103,24 +128,6 @@ def cam_css(cam):
     px, py = place(lon, lat)
     f = lambda v: f"{round(v, 2):g}%"
     return f"left:{f(50 - 100 * s * px)}; top:{f(50 - 100 * s * py)}; width:{f(100 * s)}; height:{f(100 * s)}"
-
-
-def cam_stop(cam):
-    """make_keyframes の (x, y, scale)。"""
-    lon, lat, s = cam
-    px, py = place(lon, lat)
-    return (s * (50 - 100 * px), s * (50 - 100 * py), s)
-
-
-def fade(values, name, half=0.18):
-    """段落ごとの表示(0/1)を keyframes にする。カメラが止まる区間は値を保つ。"""
-    n = len(values)
-    u = 1 / (n - 1)
-    out = []
-    for i, v in enumerate(values):
-        for t in sorted({max(0, i * u - half * u), min(1, i * u + half * u)}):
-            out.append(f"{round(t * 100, 2):g}%{{opacity:{v}}}")
-    return f"@keyframes {name}{{" + " ".join(out) + "}"
 
 
 # ===== 印（地点・地名） =====
@@ -200,6 +207,16 @@ def entries(story):
     return out
 
 
+def part_of(e, part):
+    """1つの出来事を2段落に分ける時の、part 番目の文。"""
+    if part is None:
+        return e
+    sentences = [t + "。" for t in e["body"].split("。") if t]
+    if len(sentences) != 2:
+        sys.exit(f"2文でない本文は分けられません: {e['title']}")
+    return dict(e, body=sentences[part], title=e["title"] + ("（続き）" if part else ""))
+
+
 def card(m, e):
     return m.div("t-step", m.div(
         "t-card",
@@ -222,7 +239,7 @@ def chapter(m, registry, i, ch, ent):
     layers = [m.div(f"t-m t-m{k}", *[point(m, registry, p) for p in st["marks"]]) for k, st in enumerate(ch["steps"])]
     layers.append(m.div("t-m t-ms", *[point(m, registry, p) for p in ch["still"]["marks"]]))
     stage = m.div("t-stage", world(m, registry, layers), m.div("t-cap", m.p("地図：地理院タイル等を加工｜出来事は創作")))
-    steps = m.div("t-steps", *[card(m, ent[st["src"]]) for st in ch["steps"]])
+    steps = m.div("t-steps", *[card(m, part_of(ent[st["src"]], st.get("part"))) for st in ch["steps"]])
     return head + "\n" + m.div(f"t-chapter t-ch{n}", stage, steps)
 
 
@@ -246,8 +263,11 @@ def ending(m, ent):
     text = []
     for ch in CHAPTERS:
         for st in ch["steps"]:
+            if st.get("part"):
+                continue  # 分けた出来事は、テキスト版では1項目にまとめる
             e = ent[st["src"]]
-            places = "、".join(p["name"] for p in st["marks"] if p["kind"] in ("", "node"))
+            marks = [p for other in ch["steps"] if other["src"] == st["src"] for p in other["marks"]]
+            places = "、".join(p["name"] for p in marks if p["kind"] in ("", "node"))
             text.append(m.div(
                 "t-entry",
                 m.h(3, e["title"]),
@@ -290,33 +310,63 @@ def still_css():
     return "\n".join(out)
 
 
+def arrival_css(ch, n):
+    """段落 n に着いた時の指定。(対象, 宣言) の並び。"""
+    st = ch["steps"][n]
+    v = int(near(st["cam"][2]))
+    out = [(".t-map", cam_css(st["cam"])),
+           (".t-cn", f"opacity:{v}"), (".t-map:before", f"opacity:{v}"), (".t-cf", f"opacity:{1 - v}"),
+           (".t-map:after", f"opacity:{int(bool(st.get('area')))}"),
+           (f".t-m{n}", "opacity:1; transition-delay:.7s")]  # 地点は、着く頃に出す
+    return out
+
+
+def dips():
+    """引きの keyframes。段落ごとに名前を変えると、着くたびに再生し直される。"""
+    out = []
+    for i, ch in enumerate(CHAPTERS):
+        for n in range(len(ch["steps"])):
+            d = arrival_dip(ch["steps"], n)
+            if d < 1:
+                out.append((i, n, f"fly-c{i + 1}s{n}", d))
+    return out
+
+
+def fly_css(selector):
+    """selector(章番号, 段落番号, 対象) で指定先を作る。"""
+    out = [f"@keyframes {name}{{50%{{scale:{d:g}}}}}" for _, _, name, d in dips()]
+    names_ = {(i, n): name for i, n, name, _ in dips()}
+    for i, ch in enumerate(CHAPTERS):
+        for n in range(len(ch["steps"])):
+            rules = arrival_css(ch, n) + ([(".t-world", f"animation-name:{names_[i, n]}")] if (i, n) in names_ else [])
+            out.append(selector(i, n, rules))
+    return "\n".join(out)
+
+
+def step_keyframes(n, name):
+    """スクロールの進みを段落番号 --step にする。段落と段落の中間で切り替わる。"""
+    u = 1 / (n - 1)
+    out = []
+    for i in range(n):
+        lo = 0 if i == 0 else round((i - 0.5) * u * 100, 2) + 0.01
+        hi = 100 if i == n - 1 else round((i + 0.5) * u * 100, 2)
+        out.append(f"{lo:g}%,{hi:g}%{{--step:{i}}}")
+    return f"@keyframes {name}{{" + " ".join(out) + "}"
+
+
 def motion_wikidot():
     out = []
     for i, ch in enumerate(CHAPTERS):
-        c, k = f".t-ch{i + 1}", f"c{i + 1}"
-        steps = ch["steps"]
-        out.append(keyframes([cam_stop(s["cam"]) for s in steps], 0.18, k, box=True))
-        nears = [int(near(s["cam"][2])) for s in steps]
-        out.append(fade(nears, f"{k}-near"))
-        out.append(fade([1 - v for v in nears], f"{k}-far"))
-        out.append(fade([int(bool(s.get("area"))) for s in steps], f"{k}-area"))
-        out.append(f"{c} .t-map{{animation-name:{k}-cam}} {c} .t-map:before, {c} .t-cn{{animation-name:{k}-near}}")
-        out.append(f"{c} .t-cf{{animation-name:{k}-far}} {c} .t-map:after{{animation-name:{k}-area}}")
-        out.append(" ".join(f"{c} .t-m{n}{{animation-name:{k}-h{n}}}" for n in range(len(steps))))
+        out.append(step_keyframes(len(ch["steps"]), f"c{i + 1}-step"))
+        out.append(f".t-ch{i + 1} .t-stage{{animation-name:c{i + 1}-step}}")
+    out.append(fly_css(lambda i, n, rules: f"@container style(--step:{n}){{"
+                       + " ".join(f".t-story .t-ch{i + 1} {t}{{{d}}}" for t, d in rules) + "}"))
     return "\n".join(out)
 
 
 def motion_html():
-    out = []
-    for i, ch in enumerate(CHAPTERS):
-        for n, s in enumerate(ch["steps"]):
-            c = f'.t-story:not(.is-static) .t-ch{i + 1}[data-step="{n}"]'
-            v = int(near(s["cam"][2]))
-            out.append(f"{c} .t-map{{{cam_css(s['cam'])}}}")
-            out.append(f"{c} .t-map:before, {c} .t-cn{{opacity:{v}}} {c} .t-cf{{opacity:{1 - v}}}")
-            out.append(f"{c} .t-map:after{{opacity:{int(bool(s.get('area')))}}}")
-            out.append(f"{c} .t-m{n}{{opacity:1}}")
-    return "\n".join(out)
+    return fly_css(lambda i, n, rules: "\n".join(
+        f'.t-story:not(.is-static) .t-ch{i + 1}[data-step="{n}"] {t}{{{d}}}' for t, d in rules))
 
 
 def faded_base():

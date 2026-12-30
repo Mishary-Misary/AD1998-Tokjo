@@ -2,7 +2,7 @@
 
 JavaScript も `[[html]]` も使わず、`[[module CSS]]` と `[[div]]` だけで作る。
 
-- 見本：[examples/wikidot-minimal.txt](examples/wikidot-minimal.txt)（貼り付け用。3章・12段落。`examples/tools/make_story.py` の出力）
+- 見本：[examples/wikidot-minimal.txt](examples/wikidot-minimal.txt)（貼り付け用。3章・13段落。`examples/tools/make_story.py` の出力）
 - 実作品：[東京事変のCSS版](../tokyo-incident-map/wikidot/tokyo-incident-map.wikidot.txt)（25章。解説は [CSS-GUIDE.md](../tokyo-incident-map/wikidot/CSS-GUIDE.md)）
 
 > Chromium の簡易変換で確かめた。**本物の Wikidot、Safari、Firefox、実機は未確認。**
@@ -46,11 +46,28 @@ CSS は2段に分ける。
 
 負の余白は使わない。舞台と段落に `grid-area:1/1` を指定して重ねる。
 
-## 3. 進み具合と段落の対応
+## 3. 段落の切り替えと fly-to
 
-章の箱（`.t-chapter`）に `view-timeline` を付け、中の地図と地点の `animation-timeline` にする。名前は近い祖先のものが使われるので、章ごとに同じ名前でよい。
+章の箱（`.t-chapter`）に `view-timeline` を付け、舞台（`.t-stage`）のアニメーションで、進み具合を段落番号 `--step` にする。段落 i が画面いっぱいになるのは進み具合 i ÷ (N−1) で、番号は段落と段落の中間で切り替わる。
 
-段落の数を N とすると、段落 i は進み具合 **i ÷ (N−1)** で画面いっぱいになる。各位置の前後0.18段落ぶんは止め、間だけ動かす。
+```css
+.t-chapter{view-timeline:--ch block}
+.t-stage{animation:c1-step 1ms linear both; animation-timeline:--ch; animation-range:contain 0% contain 100%}
+@keyframes c1-step{0%,25%{--step:0} 25.01%,75%{--step:1} 75.01%,100%{--step:2}}
+
+@container style(--step:1){
+  .t-story .t-ch1 .t-map{left:-400%; top:-380%; width:900%; height:900%}
+}
+.t-map{transition:left 1s, top 1s, width 1s, height 1s}   /* 番号が変われば、時間で飛ぶ */
+```
+
+`--step` は `.t-stage` の中の要素からだけ参照できる（コンテナの style クエリ）。`@property` は使わない。
+
+遠い移動では、途中で引く。`.t-world` に `@keyframes fly-…{50%{scale:.26}}` を段落ごとの名前で指定する。名前が変わるので、着くたびに再生し直される。引きは描画が重いので、近い移動には付けない。
+
+スクロール量には比例しない。戻すと、前の段落へ同じように飛ぶ。
+
+対応の目安：style クエリは Chrome 111、Safari 18、Firefox 151 以降、スクロール連動は Chrome・Edge 115、Safari 26 以降。**Wikidot が `@container style()` を通すかは未確認**で、実機の Safari、Firefox も確かめていない。通らない時は、地図が章の最初の位置から動かない。
 
 段落のカードが画面より高くなると、地図と段落の対応がずれる。本文は80字までにする（`make_story.py` が超えると止まる）。
 
@@ -66,13 +83,13 @@ width = height = s × 100%
 
 `scale` を使わないのは、拡大した線と文字がぼけたため（Chromium で確認）。地点は地図の中に % で置くので、倍率を変えても大きさは変わらない。
 
-被写体を画面のどこに置くかは、`.t-world` の `left` と `top` で決める。カメラの keyframes は画面の幅ごとに変えなくてよい。
+被写体を画面のどこに置くかは、`.t-world` の `left` と `top` で決める。カメラの値は画面の幅ごとに変えなくてよい。
 
 地図は、下地（海、陸、海岸線、都県界、高速道路、JR）を `.t-map`、寄った時の道路と区界を `:before`、23区の範囲を `:after` に敷く。下地の四辺は SVG の中でぼかす（CSS の `mask-image` は描画が重くなった）。素材は [svgkit](../Japan_map_svg/svgkit/) の出力から `make_map.py` で作る。河川は含まれない。
 
 ## 5. 段落や章を変えるとき
 
-`make_story.py` の `CHAPTERS` を直す。段落は `story.js` の題で指定し、カメラ（経度、緯度、倍率）と地点を並べる。keyframes、地点の位置、テキスト版は自動で作られる。実行後、画面を見てラベルの重なりを確かめる。
+`make_story.py` の `CHAPTERS` を直す。段落は `story.js` の題で指定し、カメラ（経度、緯度、倍率）と地点を並べる。段落番号の keyframes、カメラ、引きの深さ、地点の位置、テキスト版は自動で作られる。`part` を指定すると、2文の出来事を2段落に分けられる。実行後、画面を見てラベルの重なりを確かめる。
 
 ## 6. 貼って確かめる
 

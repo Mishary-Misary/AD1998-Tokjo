@@ -10,11 +10,11 @@
 
 ## 見本
 
-どれもサーバなしで開ける。01と02は、[設計書](09-ui-design-spec.md)に沿った全画面・常時ダークの記事（東京事変の3章・12段落）。03と04は技法だけの小さな見本。
+どれもサーバなしで開ける。01と02は、[設計書](09-ui-design-spec.md)に沿った全画面・常時ダークの記事（東京事変の3章・13段落）。03と04は技法だけの小さな見本。
 
 | ファイル | 見られるもの |
 | --- | --- |
-| [wikidot-minimal.txt](examples/wikidot-minimal.txt) | Wikidot に貼るソース。CSS だけで、地図がスクロールに連動する |
+| [wikidot-minimal.txt](examples/wikidot-minimal.txt) | Wikidot に貼るソース。CSS だけで、スクロールで段落が変わると、地図が次の地点へ飛ぶ |
 | [01-css-only.html](examples/01-css-only.html) | 上のソースの模擬表示（生成物） |
 | [02-html-js.html](examples/02-html-js.html) | JavaScript 版。段落を検出して切り替える。動きの切り替えと目次ダイアログつき |
 | [03-animation-timeline.html](examples/03-animation-timeline.html) | `animation-timeline` のレシピ3つ |

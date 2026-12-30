@@ -40,7 +40,7 @@ const steps = new IntersectionObserver((list) => { /* 章に data-step を書く
 
 ### 1.3 状態の反映（data属性）
 
-JavaScript は章に `data-step` を書くだけで、カメラと地点は CSS が決める。移動は1000ms以下の `transition`。
+JavaScript は章に `data-step` を書くだけで、カメラと地点は CSS が決める。移動は1秒の `transition`（fly-to）で、遠い移動は `.t-world` の `scale` で途中だけ引く。Wikidot版は同じ指定を style クエリで切り替える。
 
 ### 1.4 視差を減らす設定
 

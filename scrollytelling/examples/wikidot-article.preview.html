@@ -372,10 +372,10 @@
 .t-at20{left:69.79%; top:36.25%}
 .t-at21{left:57.96%; top:45.75%}
 .t-at22{left:63.52%; top:38.25%}
-.t-at23{left:29.21%; top:37.76%}
-.t-at24{left:50.47%; top:11.7%}
-.t-at25{left:54.62%; top:31.5%}
-.t-at26{left:58.16%; top:38.75%}
+.t-at23{left:54.62%; top:31.5%}
+.t-at24{left:58.16%; top:38.75%}
+.t-at25{left:29.21%; top:37.76%}
+.t-at26{left:50.47%; top:11.7%}
 .t-at27{left:58.33%; top:42.75%}
 /* 表紙のカメラと、止めた図の章ごとのカメラ */
 .t-cover .t-map{left:-24.68%; top:0.84%; width:138%; height:138%}
@@ -383,8 +383,8 @@
 .t-ch1 :is(.t-cn){opacity:1} .t-ch1 .t-cf{opacity:0}
 .t-ch1 .t-map:before{opacity:1} .t-ch1 .t-map:after{opacity:0}
 .t-ch2 .t-map{left:-129.85%; top:-59.2%; width:280%; height:280%}
-.t-ch2 :is(.t-cn){opacity:1} .t-ch2 .t-cf{opacity:0}
-.t-ch2 .t-map:before{opacity:1} .t-ch2 .t-map:after{opacity:1}
+.t-ch2 :is(.t-cn){opacity:0} .t-ch2 .t-cf{opacity:1}
+.t-ch2 .t-map:before{opacity:0} .t-ch2 .t-map:after{opacity:1}
 .t-ch3 .t-map{left:-24.68%; top:0.84%; width:138%; height:138%}
 .t-ch3 :is(.t-cn){opacity:0} .t-ch3 .t-cf{opacity:1}
 .t-ch3 .t-map:before{opacity:0} .t-ch3 .t-map:after{opacity:1}
@@ -413,71 +413,37 @@
     /* large：6〜12列の中央（グリッドの最大幅は1440） */
     .t-story:not(.is-static) .t-stage .t-world{left:min(70.8%, calc(50% + 18.75rem))}
   }
+  /* fly-to：段落が変わったら時間で飛ぶ（1000ms以下）。途中で引くのは world の scale */
+  .t-story:not(.is-static) .t-map{transition:left 1s cubic-bezier(.4,0,.2,1), top 1s cubic-bezier(.4,0,.2,1),
+    width 1s cubic-bezier(.4,0,.2,1), height 1s cubic-bezier(.4,0,.2,1)}
+  .t-story:not(.is-static) .t-stage .t-world{animation-duration:1s; animation-timing-function:ease-in-out}
+  .t-story:not(.is-static) :is(.t-c,.t-m), .t-story:not(.is-static) .t-map:before, .t-story:not(.is-static) .t-map:after{transition:opacity .2s}
 /* == CSSのみ版 == */
   .t-story .t-chapter{view-timeline:--ch block}
-  .t-story .t-chapter :is(.t-map,.t-c,.t-m), .t-story .t-chapter .t-map:before, .t-story .t-chapter .t-map:after{
-    animation-duration:1ms; animation-timing-function:linear; animation-fill-mode:both;
+  .t-story .t-chapter .t-stage{animation-duration:1ms; animation-timing-function:linear; animation-fill-mode:both;
     animation-timeline:--ch; animation-range:contain 0% contain 100%}
-@keyframes c1-cam{
-  0% {left:-207.74%; top:-105%; width:400%; height:400%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  4.5% {left:-207.74%; top:-105%; width:400%; height:400%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  20.5% {left:-250.43%; top:-136.22%; width:467%; height:467%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  29.5% {left:-250.43%; top:-136.22%; width:467%; height:467%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  45.5% {left:-108.56%; top:-50%; width:250%; height:250%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  54.5% {left:-108.56%; top:-50%; width:250%; height:250%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  70.5% {left:-249.96%; top:-146.14%; width:467%; height:467%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  79.5% {left:-249.96%; top:-146.14%; width:467%; height:467%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  95.5% {left:-183.42%; top:-104.35%; width:360%; height:360%}
-  100% {left:-183.42%; top:-104.35%; width:360%; height:360%}
-}
-@keyframes c1-h0{0%,6%{opacity:1} 10%,100%{opacity:0}}
-@keyframes c1-h1{0%,15%{opacity:0} 19%,31%{opacity:1} 35%,100%{opacity:0}}
-@keyframes c1-h2{0%,40%{opacity:0} 44%,56%{opacity:1} 60%,100%{opacity:0}}
-@keyframes c1-h3{0%,65%{opacity:0} 69%,81%{opacity:1} 85%,100%{opacity:0}}
-@keyframes c1-h4{0%,90%{opacity:0} 94%,100%{opacity:1}}
-@keyframes c1-near{0%{opacity:1} 4.5%{opacity:1} 20.5%{opacity:1} 29.5%{opacity:1} 45.5%{opacity:1} 54.5%{opacity:1} 70.5%{opacity:1} 79.5%{opacity:1} 95.5%{opacity:1} 100%{opacity:1}}
-@keyframes c1-far{0%{opacity:0} 4.5%{opacity:0} 20.5%{opacity:0} 29.5%{opacity:0} 45.5%{opacity:0} 54.5%{opacity:0} 70.5%{opacity:0} 79.5%{opacity:0} 95.5%{opacity:0} 100%{opacity:0}}
-@keyframes c1-area{0%{opacity:0} 4.5%{opacity:0} 20.5%{opacity:0} 29.5%{opacity:0} 45.5%{opacity:0} 54.5%{opacity:0} 70.5%{opacity:0} 79.5%{opacity:0} 95.5%{opacity:0} 100%{opacity:0}}
-.t-ch1 .t-map{animation-name:c1-cam} .t-ch1 .t-map:before, .t-ch1 .t-cn{animation-name:c1-near}
-.t-ch1 .t-cf{animation-name:c1-far} .t-ch1 .t-map:after{animation-name:c1-area}
-.t-ch1 .t-m0{animation-name:c1-h0} .t-ch1 .t-m1{animation-name:c1-h1} .t-ch1 .t-m2{animation-name:c1-h2} .t-ch1 .t-m3{animation-name:c1-h3} .t-ch1 .t-m4{animation-name:c1-h4}
-@keyframes c2-cam{
-  0% {left:-261.77%; top:-122.21%; width:467%; height:467%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  9% {left:-261.77%; top:-122.21%; width:467%; height:467%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  41% {left:-115.69%; top:-53.35%; width:260%; height:260%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  59% {left:-115.69%; top:-53.35%; width:260%; height:260%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  91% {left:-24.68%; top:0.84%; width:138%; height:138%}
-  100% {left:-24.68%; top:0.84%; width:138%; height:138%}
-}
-@keyframes c2-h0{0%,12%{opacity:1} 20%,100%{opacity:0}}
-@keyframes c2-h1{0%,30%{opacity:0} 38%,62%{opacity:1} 70%,100%{opacity:0}}
-@keyframes c2-h2{0%,80%{opacity:0} 88%,100%{opacity:1}}
-@keyframes c2-near{0%{opacity:1} 9%{opacity:1} 41%{opacity:1} 59%{opacity:1} 91%{opacity:0} 100%{opacity:0}}
-@keyframes c2-far{0%{opacity:0} 9%{opacity:0} 41%{opacity:0} 59%{opacity:0} 91%{opacity:1} 100%{opacity:1}}
-@keyframes c2-area{0%{opacity:0} 9%{opacity:0} 41%{opacity:1} 59%{opacity:1} 91%{opacity:1} 100%{opacity:1}}
-.t-ch2 .t-map{animation-name:c2-cam} .t-ch2 .t-map:before, .t-ch2 .t-cn{animation-name:c2-near}
-.t-ch2 .t-cf{animation-name:c2-far} .t-ch2 .t-map:after{animation-name:c2-area}
-.t-ch2 .t-m0{animation-name:c2-h0} .t-ch2 .t-m1{animation-name:c2-h1} .t-ch2 .t-m2{animation-name:c2-h2}
-@keyframes c3-cam{
-  0% {left:-24.68%; top:0.84%; width:138%; height:138%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  6% {left:-24.68%; top:0.84%; width:138%; height:138%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  27.33% {left:-29.92%; top:-0%; width:200%; height:200%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  39.33% {left:-29.92%; top:-0%; width:200%; height:200%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  60.67% {left:-222.38%; top:-149.64%; width:467%; height:467%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  72.67% {left:-222.38%; top:-149.64%; width:467%; height:467%; animation-timing-function:cubic-bezier(.55,0,.2,1)}
-  94% {left:-24.68%; top:0.84%; width:138%; height:138%}
-  100% {left:-24.68%; top:0.84%; width:138%; height:138%}
-}
-@keyframes c3-h0{0%,8%{opacity:1} 13.33%,100%{opacity:0}}
-@keyframes c3-h1{0%,20%{opacity:0} 25.33%,41.33%{opacity:1} 46.67%,100%{opacity:0}}
-@keyframes c3-h2{0%,53.33%{opacity:0} 58.67%,74.67%{opacity:1} 80%,100%{opacity:0}}
-@keyframes c3-h3{0%,86.67%{opacity:0} 92%,100%{opacity:1}}
-@keyframes c3-near{0%{opacity:0} 6%{opacity:0} 27.33%{opacity:0} 39.33%{opacity:0} 60.67%{opacity:1} 72.67%{opacity:1} 94%{opacity:0} 100%{opacity:0}}
-@keyframes c3-far{0%{opacity:1} 6%{opacity:1} 27.33%{opacity:1} 39.33%{opacity:1} 60.67%{opacity:0} 72.67%{opacity:0} 94%{opacity:1} 100%{opacity:1}}
-@keyframes c3-area{0%{opacity:1} 6%{opacity:1} 27.33%{opacity:1} 39.33%{opacity:1} 60.67%{opacity:0} 72.67%{opacity:0} 94%{opacity:1} 100%{opacity:1}}
-.t-ch3 .t-map{animation-name:c3-cam} .t-ch3 .t-map:before, .t-ch3 .t-cn{animation-name:c3-near}
-.t-ch3 .t-cf{animation-name:c3-far} .t-ch3 .t-map:after{animation-name:c3-area}
-.t-ch3 .t-m0{animation-name:c3-h0} .t-ch3 .t-m1{animation-name:c3-h1} .t-ch3 .t-m2{animation-name:c3-h2} .t-ch3 .t-m3{animation-name:c3-h3}
+@keyframes c1-step{0%,12.5%{--step:0} 12.51%,37.5%{--step:1} 37.51%,62.5%{--step:2} 62.51%,87.5%{--step:3} 87.51%,100%{--step:4}}
+.t-ch1 .t-stage{animation-name:c1-step}
+@keyframes c2-step{0%,25%{--step:0} 25.01%,75%{--step:1} 75.01%,100%{--step:2}}
+.t-ch2 .t-stage{animation-name:c2-step}
+@keyframes c3-step{0%,12.5%{--step:0} 12.51%,37.5%{--step:1} 37.51%,62.5%{--step:2} 62.51%,87.5%{--step:3} 87.51%,100%{--step:4}}
+.t-ch3 .t-stage{animation-name:c3-step}
+@keyframes fly-c3s1{50%{scale:0.37}}
+@keyframes fly-c3s2{50%{scale:0.26}}
+@keyframes fly-c3s3{50%{scale:0.26}}
+@container style(--step:0){.t-story .t-ch1 .t-map{left:-403.87%; top:-210.75%; width:700%; height:700%} .t-story .t-ch1 .t-cn{opacity:1} .t-story .t-ch1 .t-map:before{opacity:1} .t-story .t-ch1 .t-cf{opacity:0} .t-story .t-ch1 .t-map:after{opacity:0} .t-story .t-ch1 .t-m0{opacity:1; transition-delay:.7s}}
+@container style(--step:1){.t-story .t-ch1 .t-map{left:-657.66%; top:-390%; width:1100%; height:1100%} .t-story .t-ch1 .t-cn{opacity:1} .t-story .t-ch1 .t-map:before{opacity:1} .t-story .t-ch1 .t-cf{opacity:0} .t-story .t-ch1 .t-map:after{opacity:0} .t-story .t-ch1 .t-m1{opacity:1; transition-delay:.7s}}
+@container style(--step:2){.t-story .t-ch1 .t-map{left:-235.4%; top:-128.87%; width:450%; height:450%} .t-story .t-ch1 .t-cn{opacity:1} .t-story .t-ch1 .t-map:before{opacity:1} .t-story .t-ch1 .t-cf{opacity:0} .t-story .t-ch1 .t-map:after{opacity:0} .t-story .t-ch1 .t-m2{opacity:1; transition-delay:.7s}}
+@container style(--step:3){.t-story .t-ch1 .t-map{left:-656.55%; top:-412%; width:1100%; height:1100%} .t-story .t-ch1 .t-cn{opacity:1} .t-story .t-ch1 .t-map:before{opacity:1} .t-story .t-ch1 .t-cf{opacity:0} .t-story .t-ch1 .t-map:after{opacity:0} .t-story .t-ch1 .t-m3{opacity:1; transition-delay:.7s}}
+@container style(--step:4){.t-story .t-ch1 .t-map{left:-341.15%; top:-207.25%; width:600%; height:600%} .t-story .t-ch1 .t-cn{opacity:1} .t-story .t-ch1 .t-map:before{opacity:1} .t-story .t-ch1 .t-cf{opacity:0} .t-story .t-ch1 .t-map:after{opacity:0} .t-story .t-ch1 .t-m4{opacity:1; transition-delay:.7s}}
+@container style(--step:0){.t-story .t-ch2 .t-map{left:-550.84%; top:-281.88%; width:900%; height:900%} .t-story .t-ch2 .t-cn{opacity:1} .t-story .t-ch2 .t-map:before{opacity:1} .t-story .t-ch2 .t-cf{opacity:0} .t-story .t-ch2 .t-map:after{opacity:0} .t-story .t-ch2 .t-m0{opacity:1; transition-delay:.7s}}
+@container style(--step:1){.t-story .t-ch2 .t-map{left:-179.41%; top:-93.1%; width:360%; height:360%} .t-story .t-ch2 .t-cn{opacity:1} .t-story .t-ch2 .t-map:before{opacity:1} .t-story .t-ch2 .t-cf{opacity:0} .t-story .t-ch2 .t-map:after{opacity:1} .t-story .t-ch2 .t-m1{opacity:1; transition-delay:.7s}}
+@container style(--step:2){.t-story .t-ch2 .t-map{left:-77.96%; top:-35.25%; width:220%; height:220%} .t-story .t-ch2 .t-cn{opacity:0} .t-story .t-ch2 .t-map:before{opacity:0} .t-story .t-ch2 .t-cf{opacity:1} .t-story .t-ch2 .t-map:after{opacity:1} .t-story .t-ch2 .t-m2{opacity:1; transition-delay:.7s}}
+@container style(--step:0){.t-story .t-ch3 .t-map{left:-77.96%; top:-35.25%; width:220%; height:220%} .t-story .t-ch3 .t-cn{opacity:0} .t-story .t-ch3 .t-map:before{opacity:0} .t-story .t-ch3 .t-cf{opacity:1} .t-story .t-ch3 .t-map:after{opacity:1} .t-story .t-ch3 .t-m0{opacity:1; transition-delay:.7s}}
+@container style(--step:1){.t-story .t-ch3 .t-map{left:-110.66%; top:-157.69%; width:550%; height:550%} .t-story .t-ch3 .t-cn{opacity:1} .t-story .t-ch3 .t-map:before{opacity:1} .t-story .t-ch3 .t-cf{opacity:0} .t-story .t-ch3 .t-map:after{opacity:1} .t-story .t-ch3 .t-m1{opacity:1; transition-delay:.7s} .t-story .t-ch3 .t-world{animation-name:fly-c3s1}}
+@container style(--step:2){.t-story .t-ch3 .t-map{left:-227.58%; top:-14.35%; width:550%; height:550%} .t-story .t-ch3 .t-cn{opacity:1} .t-story .t-ch3 .t-map:before{opacity:1} .t-story .t-ch3 .t-cf{opacity:0} .t-story .t-ch3 .t-map:after{opacity:1} .t-story .t-ch3 .t-m2{opacity:1; transition-delay:.7s} .t-story .t-ch3 .t-world{animation-name:fly-c3s2}}
+@container style(--step:3){.t-story .t-ch3 .t-map{left:-591.58%; top:-420.25%; width:1100%; height:1100%} .t-story .t-ch3 .t-cn{opacity:1} .t-story .t-ch3 .t-map:before{opacity:1} .t-story .t-ch3 .t-cf{opacity:0} .t-story .t-ch3 .t-map:after{opacity:0} .t-story .t-ch3 .t-m3{opacity:1; transition-delay:.7s} .t-story .t-ch3 .t-world{animation-name:fly-c3s3}}
+@container style(--step:4){.t-story .t-ch3 .t-map{left:-31.18%; top:-3.44%; width:150%; height:150%} .t-story .t-ch3 .t-cn{opacity:0} .t-story .t-ch3 .t-map:before{opacity:0} .t-story .t-ch3 .t-cf{opacity:1} .t-story .t-ch3 .t-map:after{opacity:1} .t-story .t-ch3 .t-m4{opacity:1; transition-delay:.7s}}
 }}
 </style></head>
 <body id="html-body"><div id="skrollr-body"><div id="container-wrap"><div id="container">
@@ -795,13 +761,7 @@
 </div>
 </div>
 <div class="t-m t-m2">
-<div class="t-p t-at23">
-<p><span class="t-l">立川<span class="t-s">移転先</span></span></p>
-</div>
-<div class="t-p t-at24">
-<p><span class="t-l">さいたま<span class="t-s">移転先</span></span></p>
-</div>
-<div class="t-q t-at25">
+<div class="t-q t-at23">
 <p><span class="t-n t-danger">23区（崩壊域）</span></p>
 </div>
 </div>
@@ -913,39 +873,41 @@
 </div>
 </div>
 <div class="t-m t-m0">
-<div class="t-p t-at26 t-ring t-down">
+<div class="t-p t-at24 t-ring t-down">
 <p><span class="t-l">パルス（模式）</span></p>
 </div>
 </div>
 <div class="t-m t-m1">
-<div class="t-p t-at23">
+<div class="t-p t-at25">
 <p><span class="t-l">立川<span class="t-s">再被災</span></span></p>
-</div>
-<div class="t-p t-at24">
-<p><span class="t-l">さいたま<span class="t-s">再被災</span></span></p>
 </div>
 </div>
 <div class="t-m t-m2">
+<div class="t-p t-at26">
+<p><span class="t-l">さいたま<span class="t-s">再被災</span></span></p>
+</div>
+</div>
+<div class="t-m t-m3">
 <div class="t-p t-at27">
 <p><span class="t-l">渋谷<span class="t-s">上空にビル群</span></span></p>
 </div>
 </div>
-<div class="t-m t-m3">
-<div class="t-p t-at26 t-ring t-down">
+<div class="t-m t-m4">
+<div class="t-p t-at24 t-ring t-down">
 <p><span class="t-l">融解域の拡大（模式）</span></p>
 </div>
 </div>
 <div class="t-m t-ms">
-<div class="t-p t-at23">
+<div class="t-p t-at25">
 <p><span class="t-l">立川</span></p>
 </div>
-<div class="t-p t-at24">
+<div class="t-p t-at26">
 <p><span class="t-l">さいたま</span></p>
 </div>
 <div class="t-p t-at27 t-down">
 <p><span class="t-l">渋谷</span></p>
 </div>
-<div class="t-q t-at25">
+<div class="t-q t-at23">
 <p><span class="t-n t-danger">23区（崩壊域）</span></p>
 </div>
 </div>
@@ -974,7 +936,18 @@
 </div>
 <h3><span>移転先の再被災</span></h3>
 <div class="t-body">
-<p>現実錨を据えて持ちこたえるはずだった立川とさいたまが再び被災。避難者を受け入れた学校や病院も、市街地ごと失われる。</p>
+<p>現実錨を据えて持ちこたえるはずだった立川とさいたまが再び被災。</p>
+</div>
+</div>
+</div>
+<div class="t-step">
+<div class="t-card">
+<div class="t-meta">
+<p>12月18日 15:00　立川・さいたま｜広域途絶<span class="t-tag">オルタナ・メモ・仮案</span></p>
+</div>
+<h3><span>移転先の再被災（続き）</span></h3>
+<div class="t-body">
+<p>避難者を受け入れた学校や病院も、市街地ごと失われる。</p>
 </div>
 </div>
 </div>
@@ -1089,7 +1062,7 @@
 <p>12月17日 21:00　首都圏｜広域途絶<span class="t-tag">オルタナ・仮案</span></p>
 </div>
 <div class="t-body">
-<p>崩壊は23区の全域に及び、旧区部は別の空間と化す。政府機能は立川やさいたまへ移り始め、多摩や隣県まで逃れれば助かると考えられていた。（地点：立川、さいたま）</p>
+<p>崩壊は23区の全域に及び、旧区部は別の空間と化す。政府機能は立川やさいたまへ移り始め、多摩や隣県まで逃れれば助かると考えられていた。</p>
 </div>
 </div>
 <div class="t-entry">
