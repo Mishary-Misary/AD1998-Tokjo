@@ -1,0 +1,27 @@
+  .t-story:not(.is-static) .t-cover{min-height:calc(100vh - 6rem); min-height:calc(100svh - 6rem)}
+  .t-story:not(.is-static) .t-chapter{display:grid; grid-template-columns:minmax(0,1fr)}
+  .t-story:not(.is-static) :is(.t-stage,.t-steps){grid-area:1/1; min-width:0}
+  #page-content .t-story:not(.is-static) .t-stage{position:sticky; top:0; z-index:0; align-self:start; max-width:none; max-height:none;
+    height:100vh; height:100svh; aspect-ratio:auto}
+  /* compact と medium：被写体はバーの下端と画面高48%の中間 */
+  .t-story:not(.is-static) .t-stage .t-world{--ws:min(max(112cqw,20rem),64vh); --ws:min(max(112cqw,20rem),64svh); top:calc(1.5rem + 24%)}
+  .t-story:not(.is-static) .t-cap{top:3.5rem; bottom:auto}
+  .t-story:not(.is-static) .t-steps{position:relative; z-index:2}
+  .t-story:not(.is-static) .t-step{min-height:100vh; min-height:100svh; align-content:end; padding-top:var(--s16); padding-bottom:var(--s6)}
+  /* 止めた図の地点は隠し、段落ごとの地点を使う */
+  .t-story:not(.is-static) .t-ms{display:none}
+  @container story (min-width:52.5rem){
+    .t-story:not(.is-static) .t-step{align-content:center; padding-bottom:var(--s16)}
+    /* expanded：7〜12列の中央 */
+    .t-story:not(.is-static) .t-stage .t-world{--ws:min(60cqw,120vh); --ws:min(60cqw,120svh); left:calc(75% - .375rem); top:calc(50% + 1.5rem)}
+    .t-story:not(.is-static) .t-cap{left:auto; right:var(--s4); top:auto; bottom:var(--s4)}
+  }
+  @container story (min-width:75rem){
+    /* large：6〜12列の中央（グリッドの最大幅は1440） */
+    .t-story:not(.is-static) .t-stage .t-world{left:min(70.8%, calc(50% + 18.75rem))}
+  }
+/* == CSSのみ版 == */
+  .t-story .t-chapter{view-timeline:--ch block}
+  .t-story .t-chapter :is(.t-map,.t-c,.t-m), .t-story .t-chapter .t-map:before, .t-story .t-chapter .t-map:after{
+    animation-duration:1ms; animation-timing-function:linear; animation-fill-mode:both;
+    animation-timeline:--ch; animation-range:contain 0% contain 100%}

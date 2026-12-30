@@ -1,0 +1,15 @@
+  /* 段落が切り替わったら、時間で地図を動かす（1000ms以下） */
+  .t-story:not(.is-static) .t-map{transition:left 1s cubic-bezier(.2,0,.38,.9), top 1s cubic-bezier(.2,0,.38,.9),
+    width 1s cubic-bezier(.2,0,.38,.9), height 1s cubic-bezier(.2,0,.38,.9)}
+  .t-story:not(.is-static) :is(.t-c,.t-m), .t-story:not(.is-static) .t-map:before, .t-story:not(.is-static) .t-map:after{transition:opacity .2s}
+}
+.t-skip{position:absolute; left:var(--s2); top:-6rem; z-index:5; padding:var(--s3) var(--s4); background:var(--surface-raised)}
+.t-skip:focus{top:var(--s2)}
+#toc{width:100%; max-width:25rem; height:100%; max-height:none; margin:0 0 0 auto; padding:var(--s4); border:0;
+  background:var(--surface-raised); color:var(--text)}
+#toc::backdrop{background:rgb(18 20 23/.8)}
+#toc ul{margin:var(--s4) 0 0; padding:0; list-style:none}
+#page-content #toc a{display:flex; align-items:center; min-height:var(--s12)}
+#toc a[aria-current="true"]{font-weight:600; border-left:4px solid var(--primary); padding-left:var(--s2); background:var(--selected)}
+@media (max-width:37.49rem){ #toc{max-width:none} }
+@media screen and (min-height:30rem){
