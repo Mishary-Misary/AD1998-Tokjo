@@ -1,0 +1,86 @@
+[[module css]]
+@import url(https://mishary-misary.github.io/AD1998-Tokjo/page-css/exp-0077.css);
+[[/module]]
+
+[[div class="article-content"]]
+[!-- ここに本文を書く --]
+[[/div]]
+
+[[div_ class="content-footer"]]
+[[div class="content-footer-header"]]
+++ 関連記事
+[[/div]]
+[[div class="content-footer-body"]]
+
+[[div_ class="related-article"]]
+[[div_ class="related-article-header"]]
++++ 関連記事タイトル
+[[/div]]
+[[div class="related-article-date"]]
+20XX.XX.XX
+[[/div]]
+[[/div]]
+
+[[div_ class="related-article"]]
+[[div_ class="related-article-header"]]
++++ 関連記事タイトル関連記事タイトル関連記事タイトル関連記事タイトル関連記事タイトル
+[[/div]]
+[[div class="related-article-date"]]
+20XX.XX.XX
+[[/div]]
+[[/div]]
+
+[[div_ class="related-article"]]
+[[div_ class="related-article-header"]]
++++ 関連記事タイトル
+[[/div]]
+[[div class="related-article-date"]]
+20XX.XX.XX
+[[/div]]
+[[/div]]
+
+[[div_ class="related-article"]]
+[[div_ class="related-article-header"]]
++++ 関連記事タイトル
+[[/div]]
+[[div class="related-article-date"]]
+20XX.XX.XX
+[[/div]]
+[[/div]]
+
+[[div_ class="related-article"]]
+[[div_ class="related-article-header"]]
++++ 関連記事タイトル
+[[/div]]
+[[div class="related-article-date"]]
+20XX.XX.XX
+[[/div]]
+[[/div]]
+
+[[div_ class="related-article"]]
+[[div_ class="related-article-header"]]
++++ 関連記事タイトル
+[[/div]]
+[[div class="related-article-date"]]
+20XX.XX.XX
+[[/div]]
+[[/div]]
+
+[[/div]]
+[[/div]]
+
+[[div_ class="x-post"]]
+[[include :scp-jp:component:share-button
+|type=common logo round
+|mode=alt
+|style=--border-color: #333333;
+|event=event26-team01
+]]
+[[/div]]
+
+[[div_ class="c-footer"]]
+[[div_ class="footer-links"]]
+[# 会社情報][# プレスリリース][# 個人情報の取扱][# 採用][# お問い合わせ][# サイトマップ][# 誤報について]
+[[/div]][[div_ class="credit"]]
+特に明記しない限り、このページのコンテンツは次のライセンスの下にあります: [*http://creativecommons.org/licenses/by-sa/3.0 Creative Commons Attribution-ShareAlike 3.0 License]
+[[/div]][[/div]]

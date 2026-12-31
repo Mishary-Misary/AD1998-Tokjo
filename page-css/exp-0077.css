@@ -1,0 +1,176 @@
+@charset "UTF-8";
+/* msr:exp-0077 の記事テンプレートのページCSS（帝都経済テーマ＋調整）。
+   Wikidot 側は @import でこのファイルを読む。 */
+@import url(https://scp-jp.github.io/files/theme/teito-keizai/style0.css);
+#content-wrap {
+    margin: auto;
+    max-width: 100vw;
+}
+#main-content{
+    margin: auto;
+    max-width: 100vw;
+    padding: unset;
+}
+#page-content{
+    margin: auto;
+    max-width: 100vw;
+    padding: unset;
+}
+
+/* 本文。高さは固定しない（固定すると、はみ出した本文に関連記事が重なる）。
+   中身は常時ダークの記事なので、下地を同じ色にして余白を付けない。
+   Sigma-9 の #page-content div{max-width:100%} に勝つため、#page-content を付ける */
+#page-content .article-content{
+    box-sizing: border-box;
+    max-width: 1040px;
+    margin: 0 auto;
+    background: #121417;
+}
+
+/* HEADER */
+#header{
+    height: 49px;
+    border-bottom: 1px solid #222;
+    background-position: 5px 2px;
+    background-size: 150px;
+}
+#header h1{
+    margin: auto;
+}
+#header h1 a, #header h2 span {
+    -webkit-text-stroke: unset;
+}
+#header h1 a{
+    padding: 25px 0;
+}
+#header h1 a span {
+    margin-left: 145px;
+}
+#header h1 span::after {
+    border: 0.8px solid #ddd;
+    border-radius: 4px;
+    color: #ddd;
+    font-size: 0.6rem;
+    font-weight: lighter;
+}
+
+#header h2 {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    #header h1 span::after {
+        opacity: 1;
+    }
+}
+
+/* Content-footer */
+
+.content-footer {
+    margin: 96px auto;
+    width: 100%;
+}
+.content-footer-header {
+    display: flex;
+    margin: 0 auto;
+    padding: 0.8em 0;
+    text-align: left;
+    border-top: 1px solid #333;
+}
+#page-content .content-footer h2 {
+    max-width: 90%;
+    width: 100%;
+    margin: 0 auto;
+    padding: 0;
+}
+
+.content-footer-body {
+    display: flex;
+    flex-flow: row wrap;
+}
+
+.related-article {
+    position: relative;
+    width: 100%;
+    border-bottom: 1px solid #bfbfbf;
+}
+.related-article-header {
+    position: relative;
+    padding: 1em 5% 0;
+}
+
+
+.related-article-date {
+    padding: 4px 0 8px;
+}
+.related-article-date p {
+    display: inline-flex;
+    align-items: center;
+    float: right;
+    height: 32px;
+    padding: 7px 5% 7px 0;
+    margin: 0;
+    color: #666;
+}
+
+.related-article-header h3, .related-article-date p {
+    font-family: "Noto Sans JP", sans-serif;
+}
+
+/* 600px以上では積み重ねバーにしない */
+@media (min-width: 600px) {
+    #page-content .content-footer h2 {
+        max-width: 100%;
+    }
+
+    /* 通常コンテンツは1280px上限。2つの max-width を別々に書くと後の指定が勝つので、1つにまとめる */
+    #page-content .content-footer {
+        max-width: min(90%, 1280px);
+    }
+    .related-article-header{
+        padding: 0;
+    }
+    .related-article-header h3{
+        width: 100%;
+        min-height: 3lh;
+    }
+
+/* 600px以上で２列 */
+    .related-article{
+        width: 46%;
+        margin-right: 8%;
+    }
+    .related-article:nth-child(2n) {
+        margin-right: 0;
+    }
+}
+
+
+/* 960px以上で３列 */
+@media (min-width: 960px) {
+    .related-article{
+        width: 32%;
+        margin-right: 2%;
+    }
+    .related-article:nth-child(2n) {
+        margin-right: 2%;
+    }
+    .related-article:nth-child(3n) {
+        margin-right: 0;
+    }
+}
+
+/* X */
+
+
+/* 下 */
+#footer, .c-footer {
+    color: #ffffffd9;
+    background: #006e54;
+}
+#footer a {
+    color: #ddd;
+}
+.c-footer .credit {
+    padding: 15px 0;
+}

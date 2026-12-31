@@ -1,0 +1,61 @@
+@charset "UTF-8";
+/* 地図（../tokyo-incident-map-embed/）を記事に埋め込むためのCSS。exp-0077.css の後に読む。 */
+/* 地図：画面に固定するフレームと、その上をページと一緒に流れる本文フレームを重ねる。
+   スクロールするのはページだけ。親に overflow:hidden / auto を付けると固定が効かなくなる */
+body{
+    margin: 0;
+}
+#content-wrap, #content-wrap #main-content, #main-content #page-content{
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+}
+#page-content .article-content{
+    width: 100%;
+    max-width: none;
+    margin: 0;
+}
+#page-content .tim-story{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+#page-content .tim-stage, #page-content .tim-text{
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+#page-content .tim-stage{
+    position: sticky;
+    top: 0;
+    align-self: start;
+    /* URL欄やタブ一覧が引っ込んだ後の高さに合わせる（出ている間は下端が画面の外に隠れる）。
+       svh だと引っ込んだ時に下に余白ができ、dvh だと開閉のたびに地図が作り直しになる */
+    height: 100vh;
+    height: 100lvh;
+}
+#page-content .tim-text{
+    /* 本文の区画数（章の数＋末尾の出典）。章を増減したら --tim-units を直す */
+    --tim-units: 26;
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: calc(var(--tim-units, 26) * 125vh);
+    height: calc(var(--tim-units, 26) * 125svh);
+}
+#page-content .tim-story p{
+    height: 100%;
+    margin: 0;
+}
+#page-content .tim-story iframe{
+    display: block;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    border: 0;
+    color-scheme: normal;
+}
+@media (min-width: 761px){
+    #page-content .tim-text{
+        width: 500px;
+    }
+}

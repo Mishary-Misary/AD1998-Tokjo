@@ -13,18 +13,12 @@
 
 - 章の本文、地形、モデルは `../tokyo-incident-map/` から読む。`app.js` には、この版のための分岐が2か所ある。
 - `story.css` は本文の見た目。元の `style.css` のカードと同じ値なので、片方を直したら合わせる。
-- 1区画の高さ（画面1.25枚）は、`story-link.js` の `SCREENS_PER_UNIT` と `make_page.py` の `125svh` を揃える。
+- 1区画の高さ（画面1.25枚）は、`story-link.js` の `SCREENS_PER_UNIT` と `../page-css/tokyo-incident-embed.css` の `125svh` を揃える。
 - 地図の高さは `100lvh`（URL欄などが引っ込んだ後の画面）。本文の区画は `125svh` のまま（開閉で長さが変わらないように）。
 
-## 貼り付け用ソースの作り直し
+## ページCSSと貼り付け用ソース
 
-章の数を変えたら、リポジトリのルートで実行する。
-
-```
-python3 -I tokyo-incident-map-embed/make_page.py
-```
-
-`../tokyo-incident-map/iframe-article.wikidot.txt` ができる。
+CSSは [`../page-css/`](../page-css/) にある。貼り付け用は `../tokyo-incident-map/iframe-article.wikidot.txt`。章の数を変えたら、`tokyo-incident-embed.css` の `--tim-units`（章の数＋1）を直す。
 
 ## 制限
 
