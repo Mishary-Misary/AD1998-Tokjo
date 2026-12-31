@@ -84,6 +84,9 @@
     return button;
   });
 
+  // 埋め込み版の本文フレーム（../tokyo-incident-map-embed/story.html）は、本文だけを作る
+  if (window.EMBED_STORY_ONLY) return;
+
   const events = window.MODEL.buildEvents(STORY, density);
   const pointsLayer = window.PointsLayer.create(events, STORY.model.center, window.MODEL.projection(STORY.model.center));
 
@@ -224,14 +227,19 @@
   }
 
   // 章の前後では静止し、章と章の間だけ移動する
+  const ease = (i, raw) => i + smooth(clamp((raw - 0.15) / 0.7, 0, 1));
+
   function scrollProgress() {
+    // 埋め込み版の地図フレームは、本文フレームから届く章番号（小数）を使う
+    if (window.externalProgress !== undefined) {
+      const p = clamp(window.externalProgress, 0, centers.length - 1);
+      const i = Math.min(Math.floor(p), centers.length - 2);
+      return ease(i, p - i);
+    }
     const y = window.scrollY + window.innerHeight / 2;
     if (y <= centers[0]) return 0;
     for (let i = 0; i < centers.length - 1; i++) {
-      if (y < centers[i + 1]) {
-        const raw = (y - centers[i]) / (centers[i + 1] - centers[i]);
-        return i + smooth(clamp((raw - 0.15) / 0.7, 0, 1));
-      }
+      if (y < centers[i + 1]) return ease(i, (y - centers[i]) / (centers[i + 1] - centers[i]));
     }
     return centers.length - 1;
   }

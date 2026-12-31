@@ -1,0 +1,13 @@
+/* 埋め込み版の上書き。元の ../tokyo-incident-map/style.css の後に読む。
+   どちらのフレームもスクロールしない（スクロールは親ページが行う） */
+html, body { overflow: hidden; }
+
+/* ---- 地図フレーム ---- */
+/* 本文は、地図の余白の計算にだけ使う（表示は本文フレーム） */
+.embed-map #story { position: fixed; inset: 0; overflow: hidden; visibility: hidden; }
+.embed-map .card { transition: none; }
+.embed-map #credits, .embed-map #dots { display: none; }
+@media (max-width: 760px) {
+  /* 本文フレームが上に重なって押せないので、スマホでは凡例を出さない */
+  .embed-map #legend-box { display: none; }
+}

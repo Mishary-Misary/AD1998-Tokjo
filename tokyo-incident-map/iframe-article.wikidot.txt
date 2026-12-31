@@ -172,7 +172,8 @@
 .c-footer .credit {
     padding: 15px 0;
 }
-/* 地図の iframe を画面幅いっぱいにする。本文欄とその親の、幅の上限と余白を外す */
+/* 地図：画面に固定するフレームと、その上をページと一緒に流れる本文フレームを重ねる。
+   スクロールするのはページだけ。親に overflow:hidden / auto を付けると固定が効かなくなる */
 body{
     margin: 0;
 }
@@ -187,23 +188,56 @@ body{
     max-width: none;
     margin: 0;
 }
-#page-content .article-content p{
+#page-content .tim-story{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+#page-content .tim-stage, #page-content .tim-text{
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+#page-content .tim-stage{
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    height: 100svh;
+}
+#page-content .tim-text{
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: calc(26 * 125vh);
+    height: calc(26 * 125svh);
+}
+#page-content .tim-story p{
+    height: 100%;
     margin: 0;
 }
-/* 高さは画面の高さから上端の分を引く。引かないと、開いた直後に下端のカードが画面の外になる */
-#page-content .article-content iframe.tim-frame{
+#page-content .tim-story iframe{
     display: block;
     width: 100%;
     max-width: none;
-    height: calc(100vh - 50px);
-    height: calc(100svh - 50px);
-    min-height: 480px;
+    height: 100%;
     border: 0;
+    color-scheme: normal;
+}
+@media (min-width: 761px){
+    #page-content .tim-text{
+        width: 500px;
+    }
 }
 [[/module]]
 
 [[div class="article-content"]]
-[[iframe https://mishary-misary.github.io/AD1998-Tokjo/tokyo-incident-map/iframe.html class="tim-frame" frameborder="0"]]
+[[div class="tim-story"]]
+[[div class="tim-stage"]]
+[[iframe https://mishary-misary.github.io/AD1998-Tokjo/tokyo-incident-map-embed/map.html frameborder="0" scrolling="no"]]
+[[/div]]
+[[div class="tim-text"]]
+[[iframe https://mishary-misary.github.io/AD1998-Tokjo/tokyo-incident-map-embed/story.html frameborder="0" scrolling="no"]]
+[[/div]]
+[[/div]]
 [[/div]]
 
 [[div_ class="content-footer"]]
