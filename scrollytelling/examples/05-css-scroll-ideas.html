@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CSSだけのスクロール演出 5案</title>
+<style>
+body{margin:0;background:#111;color:#eee;font:16px/1.7 sans-serif}
+section{height:300svh;view-timeline:--s block;position:relative}
+.stage{position:sticky;top:0;height:100svh;overflow:clip;display:grid;place-content:center;justify-items:center;gap:1rem}
+h2{font-size:1rem;margin:0;color:#9ad}
+p.note{height:40svh;display:grid;place-content:center;margin:0}
+/* 非対応・動きを減らす設定では、下の完成形がそのまま見える */
+@property --n{syntax:"<integer>";inherits:false;initial-value:1920000}
+.count{font-size:3rem;counter-reset:n var(--n)}.count::after{content:counter(n)}
+.route{width:280px;height:120px;background:#234;position:relative}
+.route i{position:absolute;inset:55px 10px auto;height:8px;background:#f55;display:block}
+.frames{width:200px;height:200px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='200'%3E%3Ccircle cx='100' cy='100' r='15' fill='%23fc0'/%3E%3Ccircle cx='300' cy='100' r='40' fill='%23f90'/%3E%3Ccircle cx='500' cy='100' r='65' fill='%23f50'/%3E%3Ccircle cx='700' cy='100' r='95' fill='%23c00'/%3E%3C/svg%3E") -600px 0/800px 200px}
+.cmp{position:relative;width:280px;height:160px}.cmp>div{position:absolute;inset:0;display:grid;place-content:center}
+.before{background:#357}.after{background:#733}
+.doc{width:280px;transform-origin:50% 75%}.bar{color:#f88}
+@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:view()) and (animation-range:contain){
+ .count,.route i,.frames,.after,.doc,.bar{animation:1ms linear both;animation-timeline:--s;animation-range:contain 0% contain 100%}
+ .count{animation-name:count}
+ .route i{animation-name:draw;transform-origin:0 50%}
+ .frames{animation-name:frames;animation-timing-function:steps(4,jump-none)}
+ .after{animation-name:wipe}
+ .doc{animation-name:zoom}.bar{animation-name:unredact}
+}}
+@keyframes count{from{--n:0}to{--n:1920000}}
+@keyframes draw{from{scale:0 1}to{scale:1 1}}
+@keyframes frames{from{background-position:0 0}to{background-position:-600px 0}}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes zoom{0%,30%{scale:1}70%,100%{scale:1.6}}
+@keyframes unredact{0%,70%{background:#000;color:transparent}100%{background:transparent;color:#f88}}
+</style></head><body>
+<p class="note">下へスクロール</p>
+<section id="s1"><div class="stage"><h2>① 件数のカウントアップ</h2><div class="count"></div></div></section>
+<section id="s2"><div class="stage"><h2>② 経路が伸びる</h2><div class="route"><i></i></div></div></section>
+<section id="s3"><div class="stage"><h2>③ コマ送り（4コマ）</h2><div class="frames"></div></div></section>
+<section id="s4"><div class="stage"><h2>④ 前後の比較</h2><div class="cmp"><div class="before">事前</div><div class="after">事後</div></div></div></section>
+<section id="s5"><div class="stage"><h2>⑤ 文書に寄って、黒塗りを外す</h2><div class="doc">報告書（架空の例文）<br>観測は継続中。<br>原因は<span class="bar">地下の第三層</span>にある。</div></div></section>
+<p class="note">終わり</p></body></html>
