@@ -2,8 +2,32 @@
 @import url(https://mishary-misary.github.io/AD1998-Tokjo/page-css/exp-0077.css);
 [[/module]]
 
+[[div class="td-articlebar"]]
+[[include :scp-jp:credit:start]]
+**タイトル:** 記事タイトル
+**著者:** [[*user Mishary]]
+**作成年:** 2026
+[[include :scp-jp:credit:otherwise]]
+**テーマ:** [*http://scp-jp.wikidot.com/theme:teito-keizai 帝都経済新聞テーマ]（投稿者: R74、CC BY-SA 3.0）を調整して使用
+**原作・地図データの出典:** 本文の末尾を参照
+[[include :scp-jp:credit:end]]
+[[div class="td-kicker"]]
+帝都経済新聞 電子版　ビジュアル特集
+[[/div]]
+[[/div]]
+
 [[div class="article-content"]]
 [!-- ここに本文を書く --]
+[[/div]]
+
+[[div class="td-share"]]
+[[include :scp-jp:component:share-button
+|type=common
+|mode=alt
+|position=center
+|title=記事タイトル
+|text=この記事をXで共有
+]]
 [[/div]]
 
 [[div_ class="content-footer"]]
@@ -67,15 +91,6 @@
 [[/div]]
 
 [[/div]]
-[[/div]]
-
-[[div_ class="x-post"]]
-[[include :scp-jp:component:share-button
-|type=common logo round
-|mode=alt
-|style=--border-color: #333333;
-|event=event26-team01
-]]
 [[/div]]
 
 [[div_ class="c-footer"]]

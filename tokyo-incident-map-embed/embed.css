@@ -13,3 +13,11 @@ html, body { overflow: hidden; }
   /* 地図の下端はURL欄の分だけ画面より下まであるので、カメラの下の余白を足す */
   .embed-map .card { padding-bottom: 62px; }
 }
+
+/* ---- 帝都経済の配色（UI だけ。崩壊事象の赤は地図の凡例なので変えない） ---- */
+.embed-map #progress i { background: #3fb795; }
+.embed-map #hud { background: rgba(27, 27, 27, 0.92); border-top: 3px solid #3fb795; }
+.embed-map .hud-part { color: #c5e1a5; }
+@media (max-width: 760px) {
+  .embed-map #hud { border-top: 0; background: linear-gradient(180deg, rgba(27, 27, 27, 0.96) 70%, rgba(27, 27, 27, 0.7)); }
+}

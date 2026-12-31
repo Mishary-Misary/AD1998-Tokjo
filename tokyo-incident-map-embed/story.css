@@ -1,10 +1,11 @@
-/* 本文フレーム。親がこのフレームを縦に長くするので、ここの vh はフレーム全体の高さになる。
+/* 配色は帝都経済テーマ（緑 #006e54・墨 #1b1b1b・若葉 #c5e1a5）。
+   本文フレーム。親がこのフレームを縦に長くするので、ここの vh はフレーム全体の高さになる。
    色と文字は ../tokyo-incident-map/style.css に合わせている（画面幅の指定を引き継がないよう、別に持つ）。
    スマホ表示は、地図フレームの判定で html.phone が付く */
 :root {
-  --paper: #f6f3ec; --ink: #1c2026; --ink-muted: #6a6f76; --accent: #a8281f; --muted: #8d9aa8;
-  --serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Source Han Serif JP", serif;
-  --sans: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", "Meiryo", sans-serif;
+  --paper: #fff; --ink: #1b1b1b; --ink-muted: #595959; --accent: #006e54; --mint: #c5e1a5; --line: #ddd; --muted: #a9b4be;
+  --serif: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "Source Han Serif JP", serif;
+  --sans: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
   --mono: "SF Mono", Consolas, "Roboto Mono", monospace;
   --unit: calc(100vh / var(--units, 26)); /* 1区画 = 画面1.25枚ぶん */
 }
@@ -15,47 +16,48 @@ body { color: #e4eaf0; font-family: var(--sans); }
 .mark { position: absolute; left: 0; right: 0; pointer-events: none; }
 
 #story .step { position: relative; z-index: 0; height: var(--unit); display: flex; align-items: center; padding-left: 56px; }
-.card { width: 400px; background: var(--paper); color: var(--ink); padding: 24px 28px 20px; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45); }
-.kicker { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; font-size: 12px; }
+.card { width: 420px; background: var(--paper); color: var(--ink); padding: 20px 28px; border-top: 4px solid var(--accent); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4); }
+.kicker { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 12px; }
 .kicker .part { color: var(--accent); font-weight: bold; letter-spacing: 0.06em; }
-.kicker .time { font-family: var(--mono); color: var(--ink-muted); letter-spacing: 0.04em; }
-.card h2 { font-family: var(--serif); font-size: 24px; line-height: 1.4; margin-bottom: 12px; }
-.card p.body { font-size: 14.5px; line-height: 1.95; }
-.headline { margin: 4px 0 14px; padding: 10px 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); font-family: var(--serif); font-size: 18px; font-weight: 700; line-height: 1.6; }
-.note { margin-top: 14px; padding-top: 10px; border-top: 1px solid #d9d4c7; font-size: 11.5px; line-height: 1.7; color: var(--ink-muted); }
+.kicker .time { margin-left: auto; font-family: var(--mono); font-size: 13px; color: var(--ink-muted); }
+.card h2 { font-family: var(--serif); font-size: 24px; line-height: 1.45; margin-bottom: 12px; text-wrap: balance; }
+.card p.body { font-size: 16px; line-height: 1.85; line-break: strict; }
+.headline { margin: 4px 0 14px; padding: 4px 0 4px 12px; border-left: 4px solid var(--ink); font-family: var(--serif); font-size: 18px; font-weight: 700; line-height: 1.6; }
+.note { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.7; color: var(--ink-muted); }
 .note a { color: var(--ink-muted); text-decoration: underline; text-underline-offset: 2px; }
 
 /* 冒頭は、最初の1画面の中央に置く */
-#story .hero-step { padding-bottom: calc(var(--unit) * 0.2); }
+/* 上に題字と記事の帯があるぶん、中央より上に置く */
+#story .hero-step { padding-bottom: calc(var(--unit) * 0.32); }
 .hero-step::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(8, 11, 16, 0.95), rgba(8, 11, 16, 0.75) 70%, rgba(8, 11, 16, 0)); }
 .hero { width: 400px; color: #fff; }
-.hero .eyebrow { font-size: 13px; letter-spacing: 0.14em; color: #ff8d98; margin-bottom: 14px; }
-.hero h1 { font-family: var(--serif); font-size: 52px; line-height: 1.2; }
-.hero .sub { font-family: var(--serif); font-size: 20px; line-height: 1.7; margin: 14px 0 22px; color: #dfe6ee; }
-.hero .lead { font-size: 15px; line-height: 2; color: #cdd6df; }
+.hero .eyebrow { display: inline-block; margin-bottom: 16px; padding: 3px 10px; background: var(--accent); font-size: 13px; font-weight: bold; letter-spacing: 0.08em; }
+.hero h1 { font-family: var(--serif); font-size: 56px; line-height: 1.2; }
+.hero .sub { font-family: var(--serif); font-size: 20px; line-height: 1.7; margin: 14px 0 22px; padding-bottom: 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.35); color: #eef2f5; }
+.hero .lead { font-size: 16px; line-height: 1.95; color: #dfe6ee; }
 .hero .meta { margin-top: 22px; font-size: 12px; line-height: 1.8; color: var(--muted); }
-.hero .hint { margin-top: 28px; font-size: 12px; letter-spacing: 0.1em; color: #ff8d98; }
+.hero .hint { margin-top: 28px; font-size: 12px; letter-spacing: 0.1em; color: var(--mint); }
 
 /* 出典は区画の下端に寄せ、関連記事へ続ける（上の空きには地図が見える） */
 #credits { height: var(--unit); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
-.credits-inner { background: var(--paper); color: var(--ink); padding: 32px 24px 32px 56px; font-size: 13px; line-height: 1.8; }
-.credits-inner h3 { font-family: var(--serif); font-size: 15px; margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--ink); }
+.credits-inner { background: #f9f9f9; color: var(--ink); border-top: 4px solid var(--accent); padding: 32px 24px 32px 56px; font-size: 13px; line-height: 1.8; }
+.credits-inner h3 { font-size: 14px; margin: 18px 0 6px; padding-left: 10px; border-left: 4px solid var(--accent); line-height: 1.5; }
 .credits-inner h3:first-child { margin-top: 0; }
 .credits-inner ul { list-style: none; }
 .credits-inner li { margin-bottom: 3px; }
-.credits-inner a { color: #1a5fb4; }
+.credits-inner a { color: var(--accent); }
 .credits-inner .small { color: var(--ink-muted); font-size: 12px; }
 
 /* ---- スマホ ---- */
 /* 区画の中央が画面の中央に来た時に、カードが画面の下端に並ぶ位置 */
 .phone #story .step { padding: 0 10px calc(var(--unit) * 0.1 + 14px); align-items: flex-end; }
-.phone .card { width: 100%; padding: 16px 18px 14px; }
+.phone .card { width: 100%; padding: 14px 18px; }
 .phone .card h2 { font-size: 19px; margin-bottom: 8px; }
-.phone .card p.body { font-size: 13.5px; line-height: 1.8; }
+.phone .card p.body { font-size: 14.5px; line-height: 1.75; }
 .phone .headline { font-size: 15px; padding: 8px 0; margin-bottom: 10px; }
-.phone .note { margin-top: 10px; padding-top: 8px; font-size: 10.5px; }
-.phone .kicker { font-size: 11px; margin-bottom: 6px; }
-.phone #story .hero-step { padding-bottom: calc(var(--unit) * 0.2 + 64px); }
+.phone .note { margin-top: 10px; padding-top: 8px; font-size: 11px; }
+.phone .kicker { font-size: 11px; margin-bottom: 8px; padding-bottom: 6px; }
+.phone #story .hero-step { padding-bottom: calc(var(--unit) * 0.46); }
 .phone .hero-step::before { background: linear-gradient(0deg, rgba(8, 11, 16, 0.96), rgba(8, 11, 16, 0.85) 50%, rgba(8, 11, 16, 0)); }
 .phone .hero { width: 100%; padding: 0 8px 8px; }
 .phone .hero h1 { font-size: 38px; }
