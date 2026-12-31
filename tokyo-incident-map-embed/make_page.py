@@ -44,8 +44,10 @@ body{
     position: sticky;
     top: 0;
     align-self: start;
+    /* URL欄やタブ一覧が引っ込んだ後の高さに合わせる（出ている間は下端が画面の外に隠れる）。
+       svh だと引っ込んだ時に下に余白ができ、dvh だと開閉のたびに地図が作り直しになる */
     height: 100vh;
-    height: 100svh;
+    height: 100lvh;
 }
 #page-content .tim-text{
     position: relative;

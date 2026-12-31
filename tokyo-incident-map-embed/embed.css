@@ -10,4 +10,6 @@ html, body { overflow: hidden; }
 @media (max-width: 760px) {
   /* 本文フレームが上に重なって押せないので、スマホでは凡例を出さない */
   .embed-map #legend-box { display: none; }
+  /* 地図の下端はURL欄の分だけ画面より下まであるので、カメラの下の余白を足す */
+  .embed-map .card { padding-bottom: 62px; }
 }

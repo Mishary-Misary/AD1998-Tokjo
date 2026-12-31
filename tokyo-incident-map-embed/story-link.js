@@ -12,6 +12,7 @@
   const root = document.documentElement;
   root.classList.toggle("phone", innerWidth < 500); // 地図フレームの返事が届くまでの仮の判定
   let value = 0;
+  let measured; // 画面の高さの実測。URL欄の開閉で変わる
   const send = () => {
     for (let i = 0; i < parent.length; i++) parent[i].postMessage({ type: "tim-progress", value }, location.origin);
   };
@@ -23,13 +24,14 @@
 
   const observer = new IntersectionObserver((entries) => {
     const unit = document.documentElement.clientHeight / units;
-    const screen = unit / SCREENS_PER_UNIT;
     let top, bottom;
     for (const { isIntersecting, intersectionRect: seen, boundingClientRect: box } of entries) {
       if (!isIntersecting) continue;
       if (seen.top > box.top + 0.5) top = seen.top;
       if (seen.bottom < box.bottom - 0.5) bottom = seen.bottom;
     }
+    if (top !== undefined && bottom !== undefined) measured = bottom - top;
+    const screen = measured || unit / SCREENS_PER_UNIT;
     // 画面の上端が本文より上にある（ヘッダーが見えている）間は、下端から求める
     const center = top !== undefined ? top + screen / 2 : bottom !== undefined ? bottom - screen / 2 : undefined;
     if (center === undefined) return;
