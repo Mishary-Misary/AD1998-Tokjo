@@ -1,9 +1,9 @@
-/* 配色は帝都経済テーマ（緑 #006e54・墨 #1b1b1b・若葉 #c5e1a5）。
+/* 配色は帝都経済テーマ（緑 #006e54・灰 #333・若葉 #c5e1a5）。
    本文フレーム。親がこのフレームを縦に長くするので、ここの vh はフレーム全体の高さになる。
    色と文字は ../tokyo-incident-map/style.css に合わせている（画面幅の指定を引き継がないよう、別に持つ）。
    スマホ表示は、地図フレームの判定で html.phone が付く */
 :root {
-  --paper: #fff; --ink: #1b1b1b; --ink-muted: #595959; --accent: #006e54; --mint: #c5e1a5; --line: #ddd; --muted: #a9b4be;
+  --paper: #fff; --ink: #333; --ink-muted: #333; --accent: #006e54; --mint: #c5e1a5; --line: #ddd; --muted: #a9b4be;
   --serif: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "Source Han Serif JP", serif;
   --sans: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
   --mono: "SF Mono", Consolas, "Roboto Mono", monospace;

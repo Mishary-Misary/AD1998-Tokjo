@@ -1,7 +1,7 @@
 @charset "UTF-8";
 /* msr:exp-0077 の記事テンプレートのページCSS（帝都経済テーマ＋調整）。
    Wikidot 側は @import でこのファイルを読む。
-   配色：緑 #006e54／墨 #1b1b1b／灰 #333／紙 #f9f9f9／罫 #ddd／若葉 #c5e1a5 */
+   配色は元テーマの5色：緑 #006e54／灰 #333／若葉 #c5e1a5／薄灰 #ddd／紙 #f9f9f9 */
 @import url(https://scp-jp.github.io/files/theme/teito-keizai/style0.css);
 
 /* ===== 土台 ===== */
@@ -27,7 +27,7 @@ div#container-wrap { height: auto; background: none; }
     height: auto;
     margin: 0;
     padding: 0;
-    background-color: #1b1b1b;
+    background-color: #333;
     background-position: 8px 7px;
     background-size: 150px;
 }
@@ -73,7 +73,7 @@ div#container-wrap { height: auto; background: none; }
 #top-bar ul li.sfhover > a, #top-bar ul li:hover > a { border: 0; background: #fff; color: #006e54; }
 #top-bar ul li ul { padding: 0; border-color: #ddd; }
 #top-bar ul li.sfhover ul li a, #top-bar ul li:hover ul li a { background: #fff; color: #333; line-height: 28px; }
-#top-bar ul li ul li a:hover, #top-bar ul li.sfhover ul li a:hover { background: #c5e1a5; color: #1b1b1b; }
+#top-bar ul li ul li a:hover, #top-bar ul li.sfhover ul li a:hover { background: #c5e1a5; color: #333; }
 
 /* ===== サイドバー（全幅の地図を保つため、どの幅でも引き出し式） ===== */
 /* 開くボタン。Sigma-9 の狭い画面用の ≡ を全幅で使う */
@@ -92,8 +92,8 @@ div#container-wrap { height: auto; background: none; }
     width: 44px;
     height: 44px;
     padding: 0;
-    border: 2px solid #006e54 !important;
-    border-radius: 50%;
+    border: 0.15em solid #006e54 !important;
+    border-radius: 0;
     background: #fff !important;
     color: #006e54 !important;
     font-size: 24px;
@@ -117,7 +117,8 @@ div#container-wrap { height: auto; background: none; }
     padding: 12px;
     overflow-y: auto;
     border: 0;
-    background: #f9f9f9;
+    background: #333;
+    color: #f5f5f5;
     transition: left 0.3s, visibility 0.3s;
 }
 #side-bar:target { visibility: visible; left: 0; width: 17rem; margin: 0; border: 0; }
@@ -130,14 +131,28 @@ div#container-wrap { height: auto; background: none; }
     right: 0;
     width: auto;
     height: auto;
-    background: rgb(0 0 0 / 40%);
+    background: rgb(0 0 0 / 30%);
 }
 #side-bar:target .close-menu a { display: block; width: 100%; height: 100%; }
-#side-bar .side-block { border: 0; border-top: 3px solid #006e54; border-radius: 0; box-shadow: 0 1px 3px rgb(0 0 0 / 15%); }
-#side-bar .heading { margin-left: 0; border-bottom-color: #ddd; padding-left: 0; box-shadow: none; color: #006e54; font-size: 0.8rem; }
-#side-bar .menu-item { margin-left: 0; }
-#side-bar a { color: #1b1b1b; }
+/* 中身の見た目は元テーマのサイドメニューに合わせる（構造は標準の nav:side のまま） */
+#side-bar .side-block { padding: 8px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+#side-bar .side-block:first-child, #side-bar .close-menu + .side-block { padding: 8px 10px; background: #006e54; }
+#side-bar .heading {
+    margin: 0 0 8px 10px;
+    padding: 0 0 0 4px;
+    border: 0;
+    box-shadow: -5px 0 #333, -10px 0 #006e54;
+    color: #f5f5f5;
+    font-size: 1.15rem;
+    font-weight: normal;
+}
+#side-bar .side-block:first-child .heading, #side-bar .close-menu + .side-block .heading { box-shadow: -5px 0 #006e54, -10px 0 #c5e1a5; }
+#side-bar .menu-item { margin-left: 14px; color: #c5e1a5; }
+#side-bar a, #side-bar a:visited { color: #f5f5f5; }
+#side-bar .sub-text { color: #c5e1a5; }
 #side-bar .scpnet-interwiki-wrap { height: auto; }
+/* 言語版リンクの枠は中の文字色を変えられないので、下地を明るくする */
+#side-bar iframe { background: #f9f9f9; }
 @media (prefers-reduced-motion: reduce) {
     #side-bar { transition: none; }
 }
@@ -162,27 +177,29 @@ div#container-wrap { height: auto; background: none; }
 #page-content .td-kicker p { margin: 0; }
 #page-content .creditRate { margin: 0 0 10px; }
 
-/* 評価モジュール。色と大きさだけを変える（Rateモジュールデザインガイドの許可範囲） */
+/* 評価モジュール。元テーマの濃灰＋薄灰と影を使う。色と大きさだけを変える
+   （Rateモジュールデザインガイドの許可範囲） */
 #page-content .creditRate .rate-box-with-credit-button { height: auto; }
-#page-content .page-rate-widget-box { box-shadow: none; }
+#page-content .page-rate-widget-box { border-radius: 4px; box-shadow: 1px 1px 3px rgb(17 17 17 / 45%), -1px -1px 3px rgb(85 85 85 / 25%); }
 #page-content .page-rate-widget-box span { height: 32px; }
 #page-content div.page-rate-widget-box .rate-points {
     padding: 0 10px;
-    border: 1px solid #006e54;
-    background: #006e54;
+    border: 1px solid #333;
+    background: #333;
     color: #fff;
     font-size: 0.8125rem;
 }
 #page-content .page-rate-widget-box .rateup,
-#page-content .page-rate-widget-box .ratedown { border: 1px solid #006e54; border-left: 0; background: #fff; }
+#page-content .page-rate-widget-box .ratedown { border: 1px solid #333; border-width: 1px 0; background: #ddd; }
+#page-content .page-rate-widget-box .ratedown { border-left: 1px solid #f9f9f9; }
 #page-content .page-rate-widget-box .rateup a,
-#page-content .page-rate-widget-box .ratedown a { width: 36px; height: 30px; color: #006e54; }
+#page-content .page-rate-widget-box .ratedown a { width: 36px; height: 30px; color: #333; }
 #page-content .page-rate-widget-box .rateup a:hover,
-#page-content .page-rate-widget-box .ratedown a:hover { background: #c5e1a5; color: #1b1b1b; }
+#page-content .page-rate-widget-box .ratedown a:hover { background: #c5e1a5; color: #333; }
 #page-content .page-rate-widget-box .cancel { border: 1px solid #333; background: #333; }
 #page-content .page-rate-widget-box .cancel a { display: inline-block; width: 24px; height: 30px; padding: 0; line-height: 30px; text-align: center; color: #fff; }
 #page-content .page-rate-widget-box .cancel a:hover { background: transparent; color: #c5e1a5; }
-#page-content .rate-box-with-credit-button .creditButton { width: 32px; height: 32px; border: 1px solid #333; border-radius: 2px; background: #333; box-shadow: none; }
+#page-content .rate-box-with-credit-button .creditButton { width: 32px; height: 32px; border: 1px solid #333; border-radius: 4px; background: #333; box-shadow: 1px 1px 3px rgb(17 17 17 / 45%), -1px -1px 3px rgb(85 85 85 / 25%); }
 #page-content .page-rate-widget-box .rateup a::before,
 #page-content .page-rate-widget-box .ratedown a::before,
 #page-content .page-rate-widget-box .cancel a::before { font-size: 13px; }
@@ -192,8 +209,8 @@ div#container-wrap { height: auto; background: none; }
 
 /* クレジットの小窓。テーマのままだと見出しが読めない */
 #page-content #u-credit-view, #page-content #u-credit-otherwise { z-index: 40; }
-#page-content .modalbox { border-top: 4px solid #006e54; border-radius: 4px; background: #fff; color: #1b1b1b; box-shadow: 0 8px 24px rgb(0 0 0 / 35%); }
-#page-content .modalbox .modalbox-title { border-radius: 0; border-bottom: 1px solid #ddd; background: #f9f9f9; color: #1b1b1b; }
+#page-content .modalbox { border-top: 4px solid #006e54; border-radius: 4px; background: #fff; color: #333; box-shadow: 0 8px 24px rgb(0 0 0 / 35%); }
+#page-content .modalbox .modalbox-title { border-radius: 0; border-bottom: 1px solid #ddd; background: #f9f9f9; color: #333; }
 #page-content .modalbox a { color: #006e54; }
 #page-content .modalbox .creditButton a { color: #fff; }
 
@@ -235,15 +252,14 @@ div#container-wrap { height: auto; background: none; }
 .related-article-header { padding: 0 16px; }
 #page-content .related-article-header h3 { margin: 12px 0; font: bold 1rem/1.6 "Noto Sans JP", sans-serif; }
 .related-article-date { padding: 0 16px 10px; text-align: right; }
-#page-content .related-article-date p { margin: 0; color: #595959; font-size: 0.75rem; }
+#page-content .related-article-date p { margin: 0; color: #333; font-size: 0.75rem; }
 
-/* ===== 下（テーマは絶対配置するので、本文の流れに戻す） ===== */
-#page-content .c-footer { box-sizing: border-box; position: static; transform: none; padding: 24px 8px 8px; background: #006e54; color: #fff; }
-#page-content .c-footer .credit { padding: 16px 8px; font-size: 0.75rem; }
-#page-content .c-footer a { color: #fff; }
+/* ===== 下 ===== */
+/* 配置は元テーマのまま（本文欄の下端に絶対配置し、Wikidot の下部に重ねる）。色だけ緑にする */
+#page-content .c-footer { box-sizing: border-box; padding: 24px 8px 0; background: #006e54; color: #ddd; }
+#page-content .c-footer .credit { padding: 16px 8px 64px; font-size: 0.75rem; } /* 下は ≡ ボタンの分 */
+#page-content .c-footer a { color: #ddd; }
 #main-content .page-tags { padding: 0 2%; }
 #page-options-container, #action-area { box-sizing: border-box; }
-/* 左下の ≡ ボタンが重ならない余白を足す */
-#license-area { padding: 8px 2% 64px; }
-#footer { position: static; margin-top: 16px; background: #1b1b1b; color: #ddd; }
-#footer a { color: #ddd; }
+/* Wikidot の下部は上にずらして置くので、ツールバーと重ならない余白を足す */
+#page-options-container { padding-bottom: 60px; }

@@ -15,9 +15,9 @@ html, body { overflow: hidden; }
 }
 
 /* ---- 帝都経済の配色（UI だけ。崩壊事象の赤は地図の凡例なので変えない） ---- */
-.embed-map #progress i { background: #3fb795; }
-.embed-map #hud { background: rgba(27, 27, 27, 0.92); border-top: 3px solid #3fb795; }
+.embed-map #progress i { background: #c5e1a5; }
+.embed-map #hud { background: rgba(51, 51, 51, 0.92); border-top: 3px solid #c5e1a5; }
 .embed-map .hud-part { color: #c5e1a5; }
 @media (max-width: 760px) {
-  .embed-map #hud { border-top: 0; background: linear-gradient(180deg, rgba(27, 27, 27, 0.96) 70%, rgba(27, 27, 27, 0.7)); }
+  .embed-map #hud { border-top: 0; background: linear-gradient(180deg, rgba(51, 51, 51, 0.96) 70%, rgba(51, 51, 51, 0.7)); }
 }
